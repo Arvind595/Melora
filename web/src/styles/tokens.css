@@ -1,0 +1,119 @@
+/*
+ * Design tokens.
+ * Identity: riso-printed record sleeves. Cool grey canvas, white surfaces,
+ * plum-black ink, riso blue for actions and fluorescent pink reserved for
+ * "saved". Archivo at two widths: extra-condensed black for display,
+ * normal width for everything else.
+ */
+
+:root {
+  --font:
+    'Archivo Variable', 'Archivo', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
+
+  /* Type scale: major third on a 15px UI base */
+  --step--1: 0.8125rem; /* 13px meta */
+  --step-0: 0.9375rem; /* 15px UI text */
+  --step-1: 1.0625rem; /* 17px */
+  --step-2: 1.25rem; /* 20px section titles */
+  --step-3: 1.5625rem; /* 25px */
+  --step-4: 1.953rem; /* 31px */
+  --step-5: 2.441rem; /* 39px */
+  --step-6: 3.052rem; /* 49px page titles */
+
+  --r-s: 4px; /* covers: sleeves have nearly square corners */
+  --r-m: 8px; /* controls */
+  --r-l: 14px; /* popovers, dialogs */
+
+  --sidebar-w: 248px;
+  --topbar-h: 68px;
+  --tabbar-h: 62px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Riso inks (sleeves, logo). Fixed in both themes: they are "printed". */
+  --ink-pink: #ff48b0;
+  --ink-blue: #0078bf;
+  --paper: #f6f4ef;
+}
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --canvas: #eceef2;
+  --surface: #ffffff;
+  --surface-2: #f5f6f8;
+  --surface-3: #e4e6ec;
+  --line: #dcdfe6;
+  --line-strong: #c3c7d1;
+  --ink: #1c1724;
+  --ink-2: #4b4556;
+  --ink-3: #6a6475;
+  --accent: #1f5fd6;
+  --accent-ink: #ffffff;
+  --accent-soft: #e2ebfb;
+  --accent-inverse: #9cbcff;
+  --saved: #e0217f;
+  --saved-soft: #fde4f1;
+  --danger: #c92a3a;
+  --good: #2b7a3b;
+  --warn: #8a5a00;
+  --star: #c98200;
+  --shadow-pop: 0 18px 40px -16px rgb(28 23 36 / 0.35), 0 2px 8px rgb(28 23 36 / 0.1);
+  --shadow-sleeve: 0 1px 0 rgb(28 23 36 / 0.05), 0 10px 22px -16px rgb(28 23 36 / 0.55);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #141118;
+  --surface: #1c1921;
+  --surface-2: #24202a;
+  --surface-3: #2f2a36;
+  --line: #322d3a;
+  --line-strong: #4a4454;
+  --ink: #f2eff6;
+  --ink-2: #c7c1d1;
+  --ink-3: #9d96a9;
+  --accent: #7ea4ff;
+  --accent-ink: #0d0b12;
+  --accent-soft: #232a40;
+  --accent-inverse: #1f5fd6;
+  --saved: #ff5fb4;
+  --saved-soft: #3d1f31;
+  --danger: #ff7a87;
+  --good: #6fd08a;
+  --warn: #f2c14e;
+  --star: #ffc43d;
+  --shadow-pop: 0 18px 44px -14px rgb(0 0 0 / 0.7), 0 2px 8px rgb(0 0 0 / 0.4);
+  --shadow-sleeve: 0 1px 0 rgb(0 0 0 / 0.3), 0 12px 24px -14px rgb(0 0 0 / 0.9);
+}
+
+/* Accent alternatives, each a riso ink tuned for contrast in both themes. */
+[data-accent='violet'] {
+  --accent: #6b4fd8;
+  --accent-soft: #ece8fc;
+  --accent-inverse: #c4b5ff;
+}
+[data-theme='dark'][data-accent='violet'] {
+  --accent: #b3a1ff;
+  --accent-soft: #2b2545;
+  --accent-inverse: #6b4fd8;
+}
+[data-accent='teal'] {
+  --accent: #00727a;
+  --accent-soft: #dcf1f1;
+  --accent-inverse: #7fdcd5;
+}
+[data-theme='dark'][data-accent='teal'] {
+  --accent: #5fd0c9;
+  --accent-soft: #163236;
+  --accent-inverse: #00727a;
+}
+[data-accent='orange'] {
+  --accent: #c2410c;
+  --accent-soft: #fde8dc;
+  --accent-inverse: #ffab85;
+}
+[data-theme='dark'][data-accent='orange'] {
+  --accent: #ff8f5e;
+  --accent-soft: #3b2519;
+  --accent-inverse: #c2410c;
+}

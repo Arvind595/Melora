@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Melora</title>
+    <meta
+      name="description"
+      content="Search MusicBrainz for songs, albums and artists, keep a collection of the music you love, and open it in Spotify, YouTube Music and more."
+    />
+    <meta name="theme-color" content="#111017" />
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <script>
+      // Apply the saved theme before the app loads, so dark mode never flashes white.
+      try {
+        var s = JSON.parse(localStorage.getItem('melora:settings') || '{}')
+        var dark =
+          s.theme === 'dark' || !s.theme ||
+          (s.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        document.documentElement.dataset.accent = s.accent || 'violet'
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

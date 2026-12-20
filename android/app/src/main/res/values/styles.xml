@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Melora" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101014</item>
+        <item name="android:statusBarColor">#101014</item>
+        <item name="android:navigationBarColor">#101014</item>
+        <item name="android:colorAccent">#D1BEFF</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

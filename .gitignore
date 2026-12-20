@@ -1,0 +1,10 @@
+/web/node_modules/
+/web/dist/
+/android/.gradle/
+/android/.idea/
+/android/local.properties
+/android/**/build/
+/artifacts/
+/emulator-local*.log
+*.tsbuildinfo
+/android/gradle/gradle-daemon-jvm.properties
