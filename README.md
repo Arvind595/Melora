@@ -1,49 +1,69 @@
 # Melora
 
-Melora for Android is a native music catalog and personal collection. It uses Android views, SQLite, and Android's document picker. Search for songs, albums, and artists, save music offline, sort it into custom sets, and open it in your chosen player.
+Melora keeps the songs, albums and artists you love in one library, on Android and Windows, and opens them in the player you already use. Look music up, bring your playlists over from other apps, sort them into sets, and pass them on as a code that another phone scans.
 
-## Build and run Android
+![A playlist in Melora on Windows](site/shots/set.webp)
 
-1. Open the `android` directory in Android Studio and sync Gradle.
-2. Select the bundled JDK and make sure Android SDK Platform 37.0 is installed.
-3. Choose **Run** to launch the app on a connected phone or emulator. Choose **Build → Generate App Bundles or APKs → Generate APKs** for a directly installable debug APK.
+## What it does
 
-The native Android build supports Android 8.0 and later, and has no Node.js or browser dependency. On Windows, `pwsh -File scripts/build-android.ps1` can build and verify the APK using the local SDK Build Tools 36.0.0 and Android Studio's JDK. Pass `-Sdk` and `-Studio` for installations elsewhere. The output is `artifacts/Melora-0.2.0-debug.apk`.
+- **Find.** Search [MusicBrainz](https://musicbrainz.org/) for songs, albums and artists, with track lists, credits, popular songs and short summaries. Anything missing can be added by hand.
+- **Keep.** Rate, tag and write notes. Sort music into sets for a mood, a trip or a person. See the library as a grid, a list or a shelf of records.
+- **Bring over.** Share a song or playlist from Spotify, Apple Music, YouTube, SoundCloud, TIDAL and others to Melora, paste a link or a list, or open an exported file (CSV, text, M3U, PLS, XSPF, iTunes XML, Spotify's data export). In playlist mode, shared songs go straight into a set.
+- **Open.** One press plays a song in Spotify, YouTube Music, Apple Music, JioSaavn, Gaana and more, or in a service you add.
+- **Pass on.** Songs, sets and whole libraries become QR codes. Melora scans them with the camera, along with codes that hold a link to another music app. Nothing is uploaded: sets and libraries are inside the code.
+- **Sync.** Sign in with Google and the phone and the PC show the same library, through a hidden folder in your own Google Drive. See [Google sync](docs/google-sync.md).
+- **Glance.** Widgets for the Android home screen: a record to rediscover each day, a shelf of what you saved last, and search with a scanner. On Windows, `Ctrl M` turns the window into a small one that stays on top.
+- **Look the way you like.** Solid, Mica, Acrylic, Glass or Liquid Glass, light or dark. Pages about a record can take on its cover's colours.
+- **Stay current.** The app looks for new versions once a day, on a stable or a beta channel. See [Releases](docs/releases.md).
 
-## Bring your library from an earlier build
+Your library is on your device and works offline. There are no ads and no Melora account. A new install starts with an example playlist, which one press removes.
 
-If you saved music in the earlier Melora app, export a JSON backup from its settings before updating. Install the new APK over the existing app, then open **Settings → Import a backup**. The native app accepts its own JSON backups plus compatible Melora and Melodex v1 backups. Import merges items and set membership, keeping saved details already in the native library.
+## Build it
 
-## Use Melora
+You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50 or newer.
 
-- Search MusicBrainz directly, or add a song manually when offline.
-- Save songs, albums, and artists. Add tags, notes, a rating, and an optional exact player link. Filter the library by search, tag, or minimum rating.
-- Create sets and categorize them by mood or activity. Each item can belong to several sets.
-- Choose a default player. The app supports Spotify, YouTube Music, Apple Music, JioSaavn, Amazon Music, SoundCloud, Deezer, and TIDAL. Provider search links open the chosen music service. A manually saved link opens the exact URL.
-- Export the library or a set as JSON, CSV, M3U8, XSPF, titles and artists, or a text file of links. Playlist files include songs and can be used with a playlist-transfer tool that supports the selected format. Streaming services may require authentication and imported links may point to their search pages.
+```powershell
+cd melora
+```
 
-Saved music is stored on the device. Catalog search, cover art, and music player links need an internet connection.
+For Windows, with Visual Studio's C++ tools:
 
-## Legacy web build
+```powershell
+flutter build windows --release
+```
 
-The earlier build in `web/` can be started with [Start-Melora.cmd](Start-Melora.cmd). Its portable HTML file is available in `artifacts/`. It has its own local data and can export a JSON backup for the native app.
+For Android, with the Android SDK:
 
-## Music databases
+```powershell
+flutter build apk --release --target-platform android-arm64
+```
 
-| Provider | Role |
+[melora/README.md](melora/README.md) explains how the project is laid out and how to test it. Signing in with Google needs a one-time setup, described in [Google sync](docs/google-sync.md).
+
+## Coming from an earlier Melora
+
+The new Android app has the same name and key as the native one before it (0.2.0), so it installs over it and brings the library along. From the web version, export a backup and choose **Settings → Restore a backup**.
+
+## In this repository
+
+| Folder | What is in it |
 | --- | --- |
-| [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API) | Primary catalog. No API key for read-only search, stable recording IDs and rich album, artist and link metadata. Melora caches searches and spaces requests at least 1.1 seconds apart. |
-| [Apple iTunes Search](https://performance-partners.apple.com/search-api) | Candidate fallback for fast track lookup in a particular storefront. Apple documents roughly 20 calls per minute. |
-| [Spotify Web API](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide) | A possible future authenticated playlist integration. Spotify Development Mode requires Premium for the app owner and limits new apps to five authorized users. Melora uses Spotify links today. |
+| `melora/` | The app for Android and Windows, in Flutter |
+| `site/` | The download page, which also shows shared sets |
+| `docs/` | How to set up Google sync, and how to publish releases |
+| `android/` | The earlier native Android app, in Java. Kept for reference |
+| `web/` | The earlier web app, in React. Start it with [Start-Melora.cmd](Start-Melora.cmd) |
+| `scripts/` | Helpers for the two earlier apps |
 
-## GitHub Pages
+## Where the music data comes from
 
-For a future deployment, select **GitHub Actions** in the repository's Pages settings, then run the included **Deploy Melora to GitHub Pages** workflow. The app uses relative assets and hash-based routes so it can run at a project subpath. Deploying creates a new browser storage origin. Export a JSON backup from localhost and import it on the hosted site to bring over your collection.
+| Source | For |
+| --- | --- |
+| [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API) | Songs, albums, artists and links. Melora sends at most one request a second and keeps the answers |
+| [Cover Art Archive](https://coverartarchive.org/) | Covers. Where there is none, Melora prints a sleeve of its own |
+| [ListenBrainz](https://listenbrainz.org/) | Play counts and popular songs |
+| [Wikipedia](https://www.wikipedia.org/) | Summaries and artist photos |
 
-## Project layout
+Links to playlists are read from the public page of the service. Spotify shows the first 100 songs there. For a longer playlist, open it in Spotify on a PC, press `Ctrl A` and `Ctrl C`, then `Ctrl V` in Melora.
 
-- `web/` holds the earlier React, TypeScript, and IndexedDB web app.
-- `android/` holds the native Java Android Studio project.
-- `melora/` is the original Flutter scaffold retained in the repository.
-
-The native Android app takes workflow inspiration from Melodex. The legacy web implementation was adapted from its MIT-licensed source. See [the web license](web/LICENSE). Native catalog data and artwork come from MusicBrainz and the Cover Art Archive.
+Service names belong to their owners. The web app was adapted from Melodex, see [its license](web/LICENSE).

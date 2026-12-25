@@ -3,6 +3,8 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include <algorithm>
+
 #include "resource.h"
 
 namespace {
@@ -16,7 +18,23 @@ namespace {
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
+/// Rounds the corners of a window that has no title bar. Windows 11 only, and
+/// ignored by earlier versions.
+void RoundCorners(HWND window, bool round) {
+  const int preference = round ? 2 /* DWMWCP_ROUND */ : 0 /* DWMWCP_DEFAULT */;
+  DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &preference, sizeof(preference));
+}
+
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
+
+/// Where the window position is kept between runs.
+constexpr const wchar_t kPlacementRegKey[] = L"Software\\Melora";
+constexpr const wchar_t kPlacementRegValue[] = L"WindowPlacement";
+constexpr const wchar_t kMiniRegValue[] = L"MiniWindow";
+
+/// The smallest window the layout is designed for, in logical pixels.
+constexpr int kMinimumWidth = 400;
+constexpr int kMinimumHeight = 560;
 
 /// Registry key for app theme preference.
 ///
@@ -150,7 +168,113 @@ bool Win32Window::Create(const std::wstring& title,
 }
 
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  return ShowWindow(window_handle_, start_maximized_ ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
+}
+
+void Win32Window::RestorePlacement() {
+  WINDOWPLACEMENT placement;
+  DWORD size = sizeof(placement);
+  const LSTATUS found = RegGetValue(HKEY_CURRENT_USER, kPlacementRegKey, kPlacementRegValue,
+                                    RRF_RT_REG_BINARY, nullptr, &placement, &size);
+  if (found != ERROR_SUCCESS || size != sizeof(placement) || placement.length != sizeof(placement)) {
+    return;
+  }
+  start_maximized_ = placement.showCmd == SW_SHOWMAXIMIZED;
+  // Stays hidden until the first frame is ready. Windows itself moves a window
+  // that would land on a monitor that is no longer there.
+  placement.showCmd = SW_HIDE;
+  SetWindowPlacement(window_handle_, &placement);
+}
+
+void Win32Window::SavePlacement() {
+  WINDOWPLACEMENT placement{};
+  placement.length = sizeof(placement);
+  if (mini_) {
+    // The app starts with its full window again.
+    SaveMiniPosition();
+    placement = full_placement_;
+  } else if (!window_handle_ || !GetWindowPlacement(window_handle_, &placement)) {
+    return;
+  }
+  if (placement.showCmd == SW_SHOWMINIMIZED) {
+    placement.showCmd = (placement.flags & WPF_RESTORETOMAXIMIZED) ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+  }
+  RegSetKeyValue(HKEY_CURRENT_USER, kPlacementRegKey, kPlacementRegValue, REG_BINARY, &placement, sizeof(placement));
+}
+
+void Win32Window::SetMini(bool mini, int width, int height) {
+  if (!window_handle_ || mini == mini_) {
+    return;
+  }
+  if (mini) {
+    full_placement_.length = sizeof(full_placement_);
+    GetWindowPlacement(window_handle_, &full_placement_);
+    if (IsZoomed(window_handle_)) {
+      ShowWindow(window_handle_, SW_SHOWNORMAL);
+    }
+    mini_ = true;
+    mini_width_ = width;
+    mini_height_ = height;
+    const RECT place = MiniPlace();
+    // The sizing border brings the shadow.
+    SetWindowLongPtr(window_handle_, GWL_STYLE, WS_POPUP | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_VISIBLE);
+    RoundCorners(window_handle_, true);
+    SetWindowPos(window_handle_, HWND_TOPMOST, place.left, place.top, place.right - place.left,
+                 place.bottom - place.top, SWP_FRAMECHANGED);
+  } else {
+    SaveMiniPosition();
+    mini_ = false;
+    SetWindowLongPtr(window_handle_, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
+    RoundCorners(window_handle_, false);
+    // The frame has to be back before the old place means the same again.
+    SetWindowPos(window_handle_, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED);
+    SetWindowPlacement(window_handle_, &full_placement_);
+  }
+}
+
+RECT Win32Window::MiniPlace() {
+  POINT at{};
+  DWORD size = sizeof(at);
+  const bool known = RegGetValue(HKEY_CURRENT_USER, kPlacementRegKey, kMiniRegValue, RRF_RT_REG_BINARY, nullptr, &at,
+                                 &size) == ERROR_SUCCESS &&
+                     size == sizeof(at);
+  HMONITOR monitor = known ? MonitorFromPoint(at, MONITOR_DEFAULTTONULL) : nullptr;
+  const bool found = monitor != nullptr;
+  if (!found) {
+    monitor = MonitorFromWindow(window_handle_, MONITOR_DEFAULTTONEAREST);
+  }
+  MONITORINFO info{};
+  info.cbSize = sizeof(info);
+  GetMonitorInfo(monitor, &info);
+  const RECT& work = info.rcWork;
+  const double scale = FlutterDesktopGetDpiForMonitor(monitor) / 96.0;
+  const LONG width = Scale(mini_width_, scale), height = Scale(mini_height_, scale), gap = Scale(16, scale);
+  if (!found) {
+    at = {work.right - width - gap, work.bottom - height - gap};
+  }
+  // All of it has to be on the screen.
+  at.x = (std::max)(work.left, (std::min)(at.x, work.right - width));
+  at.y = (std::max)(work.top, (std::min)(at.y, work.bottom - height));
+  return {at.x, at.y, at.x + width, at.y + height};
+}
+
+void Win32Window::SaveMiniPosition() {
+  RECT rect;
+  if (!mini_ || !window_handle_ || IsIconic(window_handle_) || !GetWindowRect(window_handle_, &rect)) {
+    return;
+  }
+  const POINT at{rect.left, rect.top};
+  RegSetKeyValue(HKEY_CURRENT_USER, kPlacementRegKey, kMiniRegValue, REG_BINARY, &at, sizeof(at));
+}
+
+void Win32Window::StartDrag() {
+  POINT mouse;
+  GetCursorPos(&mouse);
+  ScreenToClient(child_content_, &mouse);
+  // From here on Windows moves the window, and Flutter would never hear that
+  // the button was released.
+  PostMessage(child_content_, WM_LBUTTONUP, 0, MAKELPARAM(mouse.x, mouse.y));
+  PostMessage(window_handle_, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
 }
 
 // static
@@ -180,12 +304,38 @@ Win32Window::MessageHandler(HWND hwnd,
                             LPARAM const lparam) noexcept {
   switch (message) {
     case WM_DESTROY:
+      SavePlacement();
       window_handle_ = nullptr;
       Destroy();
       if (quit_on_close_) {
         PostQuitMessage(0);
       }
       return 0;
+
+    case WM_GETMINMAXINFO: {
+      const double scale = FlutterDesktopGetDpiForHWND(hwnd) / 96.0;
+      auto info = reinterpret_cast<MINMAXINFO*>(lparam);
+      info->ptMinTrackSize.x = Scale(mini_ ? mini_width_ : kMinimumWidth, scale);
+      info->ptMinTrackSize.y = Scale(mini_ ? mini_height_ : kMinimumHeight, scale);
+      if (mini_) {
+        info->ptMaxTrackSize = info->ptMinTrackSize;
+      }
+      return 0;
+    }
+
+    case WM_NCCALCSIZE:
+      if (mini_ && wparam) {
+        // The app covers all of the small window.
+        return 0;
+      }
+      break;
+
+    case WM_NCACTIVATE:
+      if (mini_) {
+        // Keeps Windows from painting a frame.
+        return DefWindowProc(hwnd, message, wparam, -1);
+      }
+      break;
 
     case WM_DPICHANGED: {
       auto newRectSize = reinterpret_cast<RECT*>(lparam);

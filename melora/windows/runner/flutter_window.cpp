@@ -14,6 +14,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
 
+  RestorePlacement();
   RECT frame = GetClientArea();
 
   // The size here must match the window dimensions to avoid unnecessary surface
@@ -25,7 +26,12 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  platform_channel_ = std::make_unique<PlatformChannel>(
+      flutter_controller_->engine()->messenger(), this);
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  if (!file_to_open_.empty()) {
+    platform_channel_->HandOverFile(file_to_open_);
+  }
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
@@ -40,6 +46,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  platform_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -59,6 +66,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     if (result) {
       return *result;
     }
+  }
+
+  if (platform_channel_ && platform_channel_->HandleMessage(message, wparam, lparam)) {
+    return 0;
   }
 
   switch (message) {

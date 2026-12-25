@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- On a long press of the app’s icon. Sets follow after these. -->
+    <shortcut
+        android:icon="@drawable/shortcut_search"
+        android:shortcutId="search"
+        android:shortcutShortLabel="@string/widget_search">
+        <intent
+            android:action="com.arvind595.melora.DO"
+            android:data="melora:search"
+            android:targetClass="com.arvind595.melora.MainActivity"
+            android:targetPackage="com.arvind595.melora" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/shortcut_scan"
+        android:shortcutId="scan"
+        android:shortcutShortLabel="@string/widget_scan">
+        <intent
+            android:action="com.arvind595.melora.DO"
+            android:data="melora:scan"
+            android:targetClass="com.arvind595.melora.MainActivity"
+            android:targetPackage="com.arvind595.melora" />
+    </shortcut>
+    <!-- Lets sets appear in the share sheet. MainActivity.offerSets fills them in. -->
+    <share-target android:targetClass="com.arvind595.melora.MainActivity">
+        <data android:mimeType="text/plain" />
+        <category android:name="com.arvind595.melora.SET" />
+    </share-target>
+</shortcuts>

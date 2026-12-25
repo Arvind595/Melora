@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Melora</title>
+<meta name="description" content="Keep the songs, albums and artists you love in one library on your phone and your PC, and open them in the player you already use.">
+<meta name="theme-color" content="#111017">
+<meta property="og:title" content="Melora">
+<meta property="og:description" content="Your music library for Android and Windows, whatever you play it with.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="34" height="34">Melora</a>
+  <nav>
+    <a href="#download">Download</a>
+    <a href="#features">Features</a>
+    <a href="https://github.com/Arvind595/Melora">Source</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section id="shared" hidden aria-live="polite">
+    <div class="sleeve"><canvas id="shared-art" width="480" height="480" aria-hidden="true"></canvas></div>
+    <div>
+      <p class="kind">Shared from Melora</p>
+      <h1 id="shared-title"></h1>
+      <p id="shared-about"></p>
+      <p id="shared-count" class="quiet"></p>
+      <div class="row">
+        <a class="button" id="shared-open" href="#download">Open in Melora</a>
+        <button class="button second" id="shared-copy" type="button">Copy link</button>
+      </div>
+      <p class="quiet" id="shared-hint">On a PC, copy the link and press Ctrl+V in Melora.</p>
+    </div>
+    <ol id="shared-list"></ol>
+  </section>
+
+  <section id="hero">
+    <div class="words">
+      <h1>Every song you love, on one shelf</h1>
+      <p>Melora keeps your songs, albums and artists together on your phone and your PC, and opens them in the player you already use.</p>
+      <div class="row">
+        <a class="button" id="get" href="#download">Download Melora</a>
+        <a class="button second" href="#features">See what it does</a>
+      </div>
+      <p class="quiet">Free, for Android 8 and Windows 10 or newer. No ads, and no account needed.</p>
+    </div>
+    <div id="crate" role="img" aria-label="A row of record sleeves with the front one facing you and its record half out"></div>
+  </section>
+
+  <section id="download">
+    <div class="head">
+      <h2>Download</h2>
+      <div class="switch" role="radiogroup" aria-label="Channel">
+        <label><input type="radio" name="channel" value="stable" checked><span>Stable</span></label>
+        <label><input type="radio" name="channel" value="beta"><span>Beta</span></label>
+      </div>
+    </div>
+    <p id="release" class="lead">Looking up the newest version…</p>
+    <div class="files">
+      <article data-system="android">
+        <h3>Android</h3>
+        <p>Open the file on your phone and allow the install. Most phones from the last years take the first one.</p>
+        <ul></ul>
+      </article>
+      <article data-system="windows">
+        <h3>Windows</h3>
+        <p>The setup needs no administrator. Windows may ask twice about a new app: choose More info, then Run anyway.</p>
+        <ul></ul>
+      </article>
+    </div>
+    <details id="notes" hidden><summary>What’s new</summary><div></div></details>
+    <p class="quiet">Melora looks for new versions once a day and updates itself when you say so. All versions are on <a href="https://github.com/Arvind595/Melora/releases">GitHub</a>, with checksums.</p>
+  </section>
+
+  <section id="features">
+    <figure class="wide"><img src="shots/set.webp" alt="A playlist in Melora with its songs, their albums and lengths" width="1360" height="900" loading="lazy"></figure>
+    <div class="points">
+      <div><h3>Bring your playlists</h3><p>Share a playlist from Spotify, Apple Music or YouTube Music to Melora, paste a link, or open an exported file. Melora finds every song, shows you what it is unsure about, and can look for new songs later.</p></div>
+      <div><h3>Open them anywhere</h3><p>One press plays a song in Spotify, YouTube Music, Apple Music, JioSaavn, TIDAL and others. Change your player and your library stays.</p></div>
+      <div><h3>Phone and PC, one library</h3><p>Sign in with Google and everything syncs through a private folder in your own Drive. There is no Melora server, and Melora can’t see your other files.</p></div>
+    </div>
+    <div class="pair">
+      <figure><img src="shots/phone-home.webp" alt="The first page of Melora on a phone, with a row of records" width="393" height="852" loading="lazy"></figure>
+      <figure><img src="shots/phone-share.webp" alt="A set shown as a code to scan" width="393" height="852" loading="lazy"></figure>
+      <div class="points">
+        <div><h3>Pass music on by camera</h3><p>Show a code, and the other phone scans it. A song opens in its app. A set or a whole library goes across inside the code itself, with nothing uploaded.</p></div>
+        <div><h3>Your own words on it</h3><p>Rate, tag and write notes, and sort music into sets for a mood, a trip or a person.</p></div>
+        <div><h3>Looks the way you like</h3><p>Solid, Mica, Acrylic, Glass or Liquid Glass, light or dark. The background takes on the colours of the record you look at.</p></div>
+        <div><h3>Always in sight</h3><p>Widgets bring a record to rediscover to your home screen every day. On a PC, Melora shrinks into a small window that stays on top.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Music data comes from <a href="https://musicbrainz.org">MusicBrainz</a>, covers in the app from the <a href="https://coverartarchive.org">Cover Art Archive</a>. Service names belong to their owners. The typeface is Archivo, under the <a href="archivo-license.txt">Open Font License</a>.</p>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
