@@ -52,6 +52,16 @@ class Win32Window {
   // If true, closing this window will quit the application.
   void SetQuitOnClose(bool quit_on_close);
 
+  // Puts the window back where it was when the app last closed.
+  void RestorePlacement();
+
+  // Shrinks the window to a small one without a frame that stays above all
+  // others, or makes it what it was before. The size is in logical pixels.
+  void SetMini(bool mini, int width, int height);
+
+  // Lets the window follow the mouse until the button is released.
+  void StartDrag();
+
   // Return a RECT representing the bounds of the current client area.
   RECT GetClientArea();
 
@@ -90,7 +100,28 @@ class Win32Window {
   // Update the window frame's theme to match the system theme.
   static void UpdateTheme(HWND const window);
 
+  // Remembers where the window is for the next start.
+  void SavePlacement();
+
+  // Remembers where the small window is for the next time.
+  void SaveMiniPosition();
+
+  // Where the small window goes: to where it was last, or else to the corner
+  // next to the clock.
+  RECT MiniPlace();
+
   bool quit_on_close_ = false;
+
+  // Whether to show the window maximized.
+  bool start_maximized_ = false;
+
+  // Whether the window is the small one, and how large that is.
+  bool mini_ = false;
+  int mini_width_ = 0;
+  int mini_height_ = 0;
+
+  // Where the window was before it became small.
+  WINDOWPLACEMENT full_placement_{};
 
   // window handle for top level window.
   HWND window_handle_ = nullptr;

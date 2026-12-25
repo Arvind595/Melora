@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Melora mark: a record sleeve with a sound wave. Keep in step with lib/ui/widgets/mark.dart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M40,34h28a6,6 0,0 1,6 6v28a6,6 0,0 1,-6 6h-28a6,6 0,0 1,-6 -6v-28a6,6 0,0 1,6 -6z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="34" android:startY="34" android:endX="74" android:endY="74"
+                android:startColor="#DEC5FF" android:endColor="#9B75ED" />
+        </aapt:attr>
+    </path>
+    <path android:strokeColor="#21153A" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M42,51v6M48,48v12M54,44v20M60,48v12M66,51v6" />
+</vector>

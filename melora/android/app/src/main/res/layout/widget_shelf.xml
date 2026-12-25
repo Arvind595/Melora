@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_ground"
+    android:clipToOutline="true"
+    android:theme="@android:style/Theme.DeviceDefault">
+
+    <TextView
+        android:id="@+id/empty"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:padding="16dp"
+        android:text="@string/widget_empty"
+        android:textColor="@color/widget_ink_quiet"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/covers"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="bottom"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="19dp">
+
+        <ImageView
+            android:id="@+id/cover1"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:scaleType="fitEnd"
+            android:src="@drawable/widget_sample_1" />
+
+        <ImageView
+            android:id="@+id/cover2"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:scaleType="fitEnd"
+            android:src="@drawable/widget_sample_2" />
+
+        <ImageView
+            android:id="@+id/cover3"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:scaleType="fitEnd"
+            android:src="@drawable/widget_sample_3" />
+
+        <ImageView
+            android:id="@+id/cover4"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:scaleType="fitEnd"
+            android:src="@drawable/widget_sample_1" />
+
+        <ImageView
+            android:id="@+id/cover5"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:scaleType="fitEnd"
+            android:src="@drawable/widget_sample_2" />
+
+        <ImageView
+            android:id="@+id/cover6"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:scaleType="fitEnd"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/cover7"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:scaleType="fitEnd"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/cover8"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:scaleType="fitEnd"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="5dp"
+        android:layout_gravity="bottom"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginBottom="13dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/widget_plank" />
+</FrameLayout>

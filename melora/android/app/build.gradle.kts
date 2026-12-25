@@ -4,8 +4,15 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The key that signed the native Melora APKs. Using it here lets this app install
+// over the old one and keep its library. It is not in version control: the release
+// workflow gets it from a secret, and other machines use the default debug key.
+fun environment(name: String) = System.getenv(name)?.takeIf { it.isNotBlank() }
+val meloraKey = environment("MELORA_KEYSTORE")?.let { File(it) }
+    ?: rootProject.file("../../artifacts/android-build/debug.keystore")
+
 android {
-    namespace = "com.example.melora"
+    namespace = "com.arvind595.melora"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,25 +22,30 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.melora"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        applicationId = "com.arvind595.melora"
+        minSdk = maxOf(26, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    if (meloraKey.isFile) {
+        signingConfigs.getByName("debug") {
+            storeFile = meloraKey
+            storePassword = environment("MELORA_KEYSTORE_PASSWORD") ?: "android"
+            keyAlias = environment("MELORA_KEY_ALIAS") ?: "androiddebugkey"
+            keyPassword = environment("MELORA_KEYSTORE_PASSWORD") ?: "android"
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // Signed with the debug key until there is a store release key.
             signingConfig = signingConfigs.getByName("debug")
+            // Shrinking saves little here, and would make the code in a release
+            // different from the code that was tested.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

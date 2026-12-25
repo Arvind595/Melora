@@ -1,0 +1,765 @@
+{
+  "format": "melora-backup",
+  "version": 1,
+  "exportedAt": "2026-12-25T06:46:38.230510Z",
+  "items": [
+    {
+      "genres": [
+        "chillwave",
+        "dance-pop",
+        "dubstep",
+        "electro",
+        "electronic"
+      ],
+      "links": {
+        "spotify": "https://open.spotify.com/track/3OeMYmmZn4EzqH60ykewHA",
+        "deezer": "https://www.deezer.com/track/580967602",
+        "apple-music": "https://music.apple.com/gb/song/1439670130",
+        "tidal": "https://tidal.com/track/98153056"
+      },
+      "artists": [
+        {
+          "id": "7a19248b-04aa-4c1f-87a7-99bfe56d45e1",
+          "name": "MEMBA"
+        },
+        {
+          "id": "008f1143-5524-491e-ace0-d7f2d77bc485",
+          "name": "Ehiorobo"
+        }
+      ],
+      "type": "recording",
+      "mbid": "28ed7c90-85de-4296-a99a-49d1183b7606",
+      "title": "Stand Off",
+      "artistCredit": "MEMBA feat. Ehiorobo",
+      "album": "Stand Off",
+      "albumMbid": "eae6f0f2-d751-4189-b719-ef874df0ab61",
+      "releaseMbid": "573123df-16c4-4deb-8340-c247fa464c62",
+      "albumType": "Single",
+      "date": "2018-09-21",
+      "lengthMs": 205000,
+      "isrcs": [
+        "CA6D21800267"
+      ],
+      "key": "recording:28ed7c90-85de-4296-a99a-49d1183b7606",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181076781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [
+        "hip hop",
+        "east coast hip hop",
+        "electronic",
+        "pop rap",
+        "r&b"
+      ],
+      "links": {
+        "spotify": "https://open.spotify.com/track/2igwFfvr1OAGX9SKDCPBwO",
+        "deezer": "https://www.deezer.com/track/90533119"
+      },
+      "artists": [
+        {
+          "id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+          "name": "JAŸ-Z"
+        },
+        {
+          "id": "8ef1df30-ae4f-4dbd-9351-1a32b208a01e",
+          "name": "Alicia Keys"
+        }
+      ],
+      "type": "recording",
+      "mbid": "4a9818ba-5963-4761-864f-7d96841053d2",
+      "title": "Empire State of Mind",
+      "artistCredit": "Jay‐Z + Alicia Keys",
+      "album": "The Blueprint 3",
+      "albumMbid": "8f046e37-21ef-46de-9aa6-4f89e3d48bbb",
+      "releaseMbid": "6e18c5c8-e487-4f83-9ea6-281c574933b9",
+      "albumType": "Album",
+      "date": "2009-02-27",
+      "lengthMs": 277000,
+      "isrcs": [
+        "FR0Z50036291",
+        "USJZ10900031"
+      ],
+      "key": "recording:4a9818ba-5963-4761-864f-7d96841053d2",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181075781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/6xLrQE0nqfpMfZoCQikxSL",
+        "deezer": "https://www.deezer.com/track/1350525392",
+        "apple-music": "https://music.apple.com/us/song/1563709860"
+      },
+      "artists": [
+        {
+          "id": "72114e01-451f-4fa7-868a-c40b0164ffb9",
+          "name": "Stileto"
+        },
+        {
+          "id": "ef053a98-77dd-4648-97ce-18b286355811",
+          "name": "Silent Child"
+        },
+        {
+          "id": "9da8804f-5a2a-42c6-8568-4188d3f2c050",
+          "name": "Kendyle Paige"
+        }
+      ],
+      "type": "recording",
+      "mbid": "384f9095-dd47-4bfa-9dfe-5bac8bc00b1a",
+      "title": "Super Villain",
+      "artistCredit": "Stileto & Silent Child feat. Kendyle Paige",
+      "album": "Super Villain",
+      "albumMbid": "1268070f-3e0e-409e-b1be-063ec12cafcd",
+      "releaseMbid": "1a2a6d19-e703-4b3c-89fa-2459d0471883",
+      "albumType": "Single",
+      "date": "2021-05-14",
+      "lengthMs": 147000,
+      "isrcs": [
+        "DEWO71700219"
+      ],
+      "key": "recording:384f9095-dd47-4bfa-9dfe-5bac8bc00b1a",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181074781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/6ACCupHlaxNWQBAKzWkkZd"
+      },
+      "artists": [
+        {
+          "id": "f85b9813-d46b-4c34-a7cb-c158a99dd630",
+          "name": "Meric Again"
+        },
+        {
+          "id": "75a63f4a-174d-4a28-a176-bce0ec2cc7e5",
+          "name": "Paul Rey"
+        }
+      ],
+      "type": "recording",
+      "mbid": "a61e6823-1ea1-4efa-8b63-842ee3e384eb",
+      "title": "Take Off",
+      "artistCredit": "Meric Again feat. Paul Rey",
+      "album": "Take Off",
+      "albumMbid": "f2afa110-1676-45aa-bcf0-3148af7d3a25",
+      "releaseMbid": "8e11b290-d1fe-428a-94a0-99f27ec030c7",
+      "albumType": "Single",
+      "date": "2016-09-06",
+      "lengthMs": 213000,
+      "isrcs": [
+        "TCACQ1662584"
+      ],
+      "key": "recording:a61e6823-1ea1-4efa-8b63-842ee3e384eb",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181073781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/0eeWu0rynj7ltP7GmGMTBG"
+      },
+      "artists": [],
+      "type": "recording",
+      "mbid": "7192d024-25be-58ed-bd1b-c0eb612bca51",
+      "title": "molly (remix)",
+      "manual": true,
+      "artistCredit": "geekavery",
+      "lengthMs": 170293,
+      "key": "recording:7192d024-25be-58ed-bd1b-c0eb612bca51",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181072781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/0VdktSyS5YSErUImwc3P1r",
+        "youtube-music": "https://music.youtube.com/watch?v=Slde7kWfbfA",
+        "soundcloud": "https://soundcloud.com/mellymike/young-black-rich",
+        "deezer": "https://www.deezer.com/track/3218205401",
+        "amazon-music": "https://music.amazon.com/tracks/B0HPC6VXWY",
+        "apple-music": "https://music.apple.com/us/song/6825098473",
+        "tidal": "https://tidal.com/track/415909791"
+      },
+      "artists": [
+        {
+          "id": "ac66ba45-b8a8-4198-88c7-b26fa170f3a9",
+          "name": "Melly Mike"
+        }
+      ],
+      "type": "recording",
+      "mbid": "61a57860-80b1-4607-aa6b-64af5befae18",
+      "title": "Young Black & Rich",
+      "artistCredit": "Melly Mike",
+      "album": "TIME4WAR",
+      "albumMbid": "e8c946b6-b7d4-4e15-97e2-2a629b87ba4c",
+      "releaseMbid": "7fad8239-fd0c-47a6-8932-08e45a7674e7",
+      "albumType": "Album",
+      "date": "2024-06-01",
+      "lengthMs": 155040,
+      "isrcs": [
+        "QZMEP2444086"
+      ],
+      "key": "recording:61a57860-80b1-4607-aa6b-64af5befae18",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181071781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/6fhGeOhCuAECkSf1P1gaTe"
+      },
+      "artists": [
+        {
+          "id": "9d1d5faf-cbeb-4fc8-bbaf-6d173dbe6f20",
+          "name": "Floatinurboat"
+        }
+      ],
+      "type": "recording",
+      "mbid": "66662228-71d6-4945-9e39-a0bfebe37d04",
+      "title": "Spirit of Things",
+      "artistCredit": "Floatinurboat",
+      "album": "NCS: The Best of 2016",
+      "albumMbid": "eb04b3b4-bc96-4752-b9c8-f6e557bac627",
+      "releaseMbid": "57e5e657-86ae-438f-9c04-0841d8dfe183",
+      "albumType": "Album",
+      "date": "2016-12-16",
+      "lengthMs": 253330,
+      "isrcs": [
+        "GB2LD0902582"
+      ],
+      "key": "recording:66662228-71d6-4945-9e39-a0bfebe37d04",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181070781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/65nO9E7ih96q2JNKWro9CT"
+      },
+      "artists": [
+        {
+          "id": "89d89156-fd8f-4203-99fb-b80ac5a9db85",
+          "name": "Gus Glasser"
+        }
+      ],
+      "type": "recording",
+      "mbid": "3345e8ff-8665-41b5-b892-f2e498c95615",
+      "title": "a really damn long day",
+      "artistCredit": "Gus Glasser",
+      "album": "a really damn long day",
+      "albumMbid": "daa52a9c-b0e5-4413-b70a-a4ae597e6c5c",
+      "releaseMbid": "bf54e36b-b737-4fd2-99e9-b527c88fd570",
+      "albumType": "Single",
+      "date": "2022-04-29",
+      "lengthMs": 221318,
+      "key": "recording:3345e8ff-8665-41b5-b892-f2e498c95615",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181069781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/0F4FejjWi3bf5vGOkuQwPS"
+      },
+      "artists": [
+        {
+          "id": "656de0f0-d5cb-455f-bdf6-4f51b8d64a2c",
+          "name": "Darci"
+        }
+      ],
+      "type": "recording",
+      "mbid": "90510d33-789f-4cc5-8e81-f9eea52e238a",
+      "title": "On My Own",
+      "artistCredit": "Darci",
+      "album": "On My Own",
+      "albumMbid": "b3d582b5-eee6-4615-90e7-86327d3de5cd",
+      "releaseMbid": "8b466b1f-8ca4-4b28-afc5-cc5e3b26f695",
+      "albumType": "Single",
+      "date": "2018-05-09",
+      "lengthMs": 171692,
+      "isrcs": [
+        "QM24S1808865"
+      ],
+      "key": "recording:90510d33-789f-4cc5-8e81-f9eea52e238a",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181068781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [
+        "electropop",
+        "contemporary r&b"
+      ],
+      "links": {
+        "spotify": "https://open.spotify.com/track/0dhzrUYKiGs4XZwqgStEtz",
+        "youtube-music": "https://music.youtube.com/watch?v=tZKe908QmIg",
+        "deezer": "https://www.deezer.com/track/143764102",
+        "apple-music": "https://music.apple.com/gb/song/1209173727",
+        "tidal": "https://tidal.com/track/189603146"
+      },
+      "artists": [
+        {
+          "id": "6a310a97-aff0-47ce-a581-edac22897d2d",
+          "name": "Unlike Pluto"
+        },
+        {
+          "id": "ff53bedc-3c26-4813-8403-bc99ded20c75",
+          "name": "Mike Taylor"
+        }
+      ],
+      "type": "recording",
+      "mbid": "a82d23bc-b068-45e6-a675-2c0c355eb807",
+      "title": "Everything Black",
+      "artistCredit": "Unlike Pluto feat. Mike Taylor",
+      "album": "Everything Black",
+      "albumMbid": "948786b6-f874-4233-b710-864a8e4c48bf",
+      "releaseMbid": "bf9f0835-69b4-4732-a82f-c815248a389f",
+      "albumType": "Single",
+      "date": "2017-03-10",
+      "lengthMs": 228000,
+      "isrcs": [
+        "CA6D21700049"
+      ],
+      "key": "recording:a82d23bc-b068-45e6-a675-2c0c355eb807",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181067781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/07j6OnIHt7RFPZDegjWiNi",
+        "youtube-music": "https://music.youtube.com/watch?v=VZzxzdFK2CQ",
+        "deezer": "https://www.deezer.com/track/1270138322",
+        "apple-music": "https://music.apple.com/us/song/1531854654",
+        "amazon-music": "https://music.amazon.com/tracks/B08YK5ZN37",
+        "tidal": "https://tidal.com/track/242258954"
+      },
+      "artists": [
+        {
+          "id": "72114e01-451f-4fa7-868a-c40b0164ffb9",
+          "name": "Stileto"
+        },
+        {
+          "id": "9da8804f-5a2a-42c6-8568-4188d3f2c050",
+          "name": "Kendyle Paige"
+        }
+      ],
+      "type": "recording",
+      "mbid": "291f371b-c331-4db8-afb9-ca4072a1b47d",
+      "title": "Cravin’",
+      "artistCredit": "Stileto & Kendyle Paige",
+      "album": "Cravin’",
+      "albumMbid": "26df4fa3-123c-4200-9e5a-82e014da7523",
+      "releaseMbid": "a1b59b26-33d8-4402-b75d-27510e6d7acf",
+      "albumType": "Single",
+      "date": "2020-05-08",
+      "lengthMs": 172000,
+      "isrcs": [
+        "QZFZ52032465"
+      ],
+      "key": "recording:291f371b-c331-4db8-afb9-ca4072a1b47d",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181066781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/2wgBBqtX5x2UfcJItChy3H"
+      },
+      "artists": [
+        {
+          "id": "656de0f0-d5cb-455f-bdf6-4f51b8d64a2c",
+          "name": "Darci"
+        }
+      ],
+      "type": "recording",
+      "mbid": "10c4b61e-f980-4d2b-af80-2254255e897b",
+      "title": "Wild Horse",
+      "artistCredit": "Darci",
+      "album": "Long Days Away EP",
+      "albumMbid": "e8900133-3e62-46ae-b4d6-edf658a23fd4",
+      "releaseMbid": "c047e67d-c944-42e8-8350-dd10bc60f85f",
+      "albumType": "EP",
+      "date": "2021-09-24",
+      "lengthMs": 156000,
+      "isrcs": [
+        "QM24S2105899"
+      ],
+      "key": "recording:10c4b61e-f980-4d2b-af80-2254255e897b",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181065781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/2u4VWB0RBet8ubJVZp7ayB",
+        "youtube-music": "https://music.youtube.com/watch?v=fI69eQnMIvo"
+      },
+      "artists": [
+        {
+          "id": "cc699fe3-db51-4837-928f-8f712c61a01a",
+          "name": "grandson"
+        }
+      ],
+      "type": "recording",
+      "mbid": "2f61b3b8-3633-49dc-9b34-ae76c1ee95b2",
+      "title": "Blood // Water",
+      "artistCredit": "grandson",
+      "album": "Blood // Water",
+      "albumMbid": "b5554cf9-2247-41eb-af2f-27c4a4c57808",
+      "releaseMbid": "c9650ff1-5ec4-472a-a0f0-031b40e7b597",
+      "albumType": "Single",
+      "date": "2017-10-27",
+      "lengthMs": 214520,
+      "isrcs": [
+        "TCADI1720999"
+      ],
+      "key": "recording:2f61b3b8-3633-49dc-9b34-ae76c1ee95b2",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181064781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/1dVGcqfX1l0SkiPuy9Hrpc"
+      },
+      "artists": [
+        {
+          "id": "ef8bad58-7034-4ece-8ee2-fc262a483433",
+          "name": "Sickick"
+        }
+      ],
+      "type": "recording",
+      "mbid": "29b66a12-bcbb-4374-9b59-93cfecc51760",
+      "title": "Intro (Infected)",
+      "artistCredit": "Sickick",
+      "album": "Talksick 3",
+      "albumMbid": "b133312d-bbec-474f-8d4a-2f311e9bc4c0",
+      "releaseMbid": "4919572a-d66a-43e0-a3d8-fdce44c8ead8",
+      "albumType": "Album",
+      "date": "2016-11-02",
+      "lengthMs": 295000,
+      "key": "recording:29b66a12-bcbb-4374-9b59-93cfecc51760",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181063781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/4lmIsaZenLF3cUMwQynS1t"
+      },
+      "artists": [
+        {
+          "id": "3159e3d7-fa70-4c6c-b8db-aaa354ea0e6e",
+          "name": "iwilldiehere"
+        }
+      ],
+      "type": "recording",
+      "mbid": "6253e493-2f43-4c9f-8df9-473f2288f21b",
+      "title": "Vengeance",
+      "artistCredit": "iwilldiehere",
+      "album": "Vengeance",
+      "albumMbid": "88bf9f44-f1d1-4b30-8d56-a89dd18a4f16",
+      "releaseMbid": "775e5137-43f7-4b84-8485-73bce78144b6",
+      "albumType": "Single",
+      "date": "2022-06-03",
+      "lengthMs": 134841,
+      "isrcs": [
+        "FR96X2266981"
+      ],
+      "key": "recording:6253e493-2f43-4c9f-8df9-473f2288f21b",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181062781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/7l7Wtqi4ybiGVnFZ8vOYaf"
+      },
+      "artists": [
+        {
+          "id": "eac93b73-b97b-4f8c-9f91-9aa6b20071c1",
+          "name": "Mickey Valen"
+        },
+        {
+          "id": "630d3ca8-3d34-4113-9633-424efec0fe49",
+          "name": "Noé"
+        }
+      ],
+      "type": "recording",
+      "mbid": "ff5402ea-fe45-409e-bd18-9e476644aeaf",
+      "title": "Meet Me",
+      "artistCredit": "Mickey Valen & Noé",
+      "album": "Meet Me",
+      "albumMbid": "21722416-6ea5-4eaf-8c4b-d049aa4f6e78",
+      "releaseMbid": "0bca270b-aed6-4419-afec-753b96220e02",
+      "albumType": "Single",
+      "date": "2016-09-22",
+      "lengthMs": 193379,
+      "isrcs": [
+        "TCACR1659490"
+      ],
+      "key": "recording:ff5402ea-fe45-409e-bd18-9e476644aeaf",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181061781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/0FNT9MzS6xhHdJHHJKyBKi"
+      },
+      "artists": [],
+      "type": "recording",
+      "mbid": "e5406fc2-0b13-598c-a202-1a25962d1625",
+      "title": "Real Love",
+      "manual": true,
+      "artistCredit": "Levianth, Acejax",
+      "lengthMs": 162000,
+      "key": "recording:e5406fc2-0b13-598c-a202-1a25962d1625",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181060781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [
+        "dance"
+      ],
+      "links": {
+        "spotify": "https://open.spotify.com/track/1lhLZGDYPwXeOjfpxMWtQZ",
+        "deezer": "https://www.deezer.com/track/117302448",
+        "apple-music": "https://music.apple.com/us/song/1445305428",
+        "tidal": "https://tidal.com/track/55581368"
+      },
+      "artists": [
+        {
+          "id": "84f246f7-663b-40cf-a66f-336e8b314836",
+          "name": "Zella Day"
+        }
+      ],
+      "type": "recording",
+      "mbid": "756e2fc4-e0a0-4042-bd99-54933d779aae",
+      "title": "Hypnotic (Vanic remix)",
+      "artistCredit": "Zella Day",
+      "album": "Hypnotic (Vanic remix)",
+      "albumMbid": "7060a77d-2ab9-46c8-991e-9af51f19cb85",
+      "releaseMbid": "ae639855-1f32-4d7e-9431-269aa2b5c6c7",
+      "albumType": "Single",
+      "date": "2016-01-15",
+      "lengthMs": 282000,
+      "isrcs": [
+        "USHR11536885"
+      ],
+      "key": "recording:756e2fc4-e0a0-4042-bd99-54933d779aae",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181059781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/2wmQfaHp4zbqQkbf5nu5SF",
+        "deezer": "https://www.deezer.com/track/1733711087",
+        "youtube": "https://www.youtube.com/watch?v=zyXmsVwZqX4",
+        "apple-music": "https://music.apple.com/gb/song/1003611408",
+        "tidal": "https://tidal.com/track/226491458"
+      },
+      "artists": [
+        {
+          "id": "9e38b54a-a548-43bc-8098-d1b2550d00f9",
+          "name": "Cartoon"
+        },
+        {
+          "id": "6ffe7790-0920-438e-b77b-1a3bf6b2326f",
+          "name": "Jéja"
+        },
+        {
+          "id": "1c87a61a-00ec-4733-8a73-098c41a1f9ba",
+          "name": "Coleman Trapp"
+        }
+      ],
+      "type": "recording",
+      "mbid": "4ca32c24-b525-4956-a3e5-783f7d66f691",
+      "title": "Why We Lose",
+      "artistCredit": "Cartoon & Jéja feat. Coleman Trapp",
+      "album": "Why We Lose",
+      "albumMbid": "a06bdf24-af5f-47be-b208-b4233d1b2e36",
+      "releaseMbid": "ce87d598-a5b3-49f5-a687-c15c90d12676",
+      "albumType": "Single",
+      "date": "2015-06-11",
+      "lengthMs": 197000,
+      "isrcs": [
+        "GB2LD0902007"
+      ],
+      "key": "recording:4ca32c24-b525-4956-a3e5-783f7d66f691",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181058781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    },
+    {
+      "genres": [],
+      "links": {
+        "spotify": "https://open.spotify.com/track/7KjY1Xr1vXsAgolo63F0sV",
+        "deezer": "https://www.deezer.com/track/2400459285",
+        "apple-music": "https://music.apple.com/gb/song/1701495411",
+        "tidal": "https://tidal.com/track/309583223"
+      },
+      "artists": [
+        {
+          "id": "656de0f0-d5cb-455f-bdf6-4f51b8d64a2c",
+          "name": "Darci"
+        },
+        {
+          "id": "703ec6a2-a36a-47c7-854c-f49825161773",
+          "name": "Reo Cragun"
+        }
+      ],
+      "type": "recording",
+      "mbid": "c9d274eb-1fc8-43c7-9e1e-77e54be3c0df",
+      "title": "Off A Cliff",
+      "artistCredit": "Darci With Reo Cragun",
+      "album": "Escape Cycle",
+      "albumMbid": "f528f781-2aee-4685-8bd8-3340dd18e2bc",
+      "releaseMbid": "38698300-f8a2-4859-9a41-18000e5a7940",
+      "albumType": "Album",
+      "date": "2023-08-25",
+      "lengthMs": 173752,
+      "isrcs": [
+        "QM24S2305877"
+      ],
+      "key": "recording:c9d274eb-1fc8-43c7-9e1e-77e54be3c0df",
+      "tags": [],
+      "rating": 0,
+      "notes": "",
+      "customLinks": [],
+      "addedAt": 1798181057781,
+      "updatedAt": 1798181076781,
+      "enrichedAt": 1798181076781
+    }
+  ],
+  "lists": [
+    {
+      "id": "starter-must_have",
+      "name": "Must have",
+      "description": "",
+      "group": "Playlist",
+      "color": "#b59cff",
+      "itemKeys": [
+        "recording:28ed7c90-85de-4296-a99a-49d1183b7606",
+        "recording:4a9818ba-5963-4761-864f-7d96841053d2",
+        "recording:384f9095-dd47-4bfa-9dfe-5bac8bc00b1a",
+        "recording:a61e6823-1ea1-4efa-8b63-842ee3e384eb",
+        "recording:7192d024-25be-58ed-bd1b-c0eb612bca51",
+        "recording:61a57860-80b1-4607-aa6b-64af5befae18",
+        "recording:66662228-71d6-4945-9e39-a0bfebe37d04",
+        "recording:3345e8ff-8665-41b5-b892-f2e498c95615",
+        "recording:90510d33-789f-4cc5-8e81-f9eea52e238a",
+        "recording:a82d23bc-b068-45e6-a675-2c0c355eb807",
+        "recording:291f371b-c331-4db8-afb9-ca4072a1b47d",
+        "recording:10c4b61e-f980-4d2b-af80-2254255e897b",
+        "recording:2f61b3b8-3633-49dc-9b34-ae76c1ee95b2",
+        "recording:29b66a12-bcbb-4374-9b59-93cfecc51760",
+        "recording:6253e493-2f43-4c9f-8df9-473f2288f21b",
+        "recording:ff5402ea-fe45-409e-bd18-9e476644aeaf",
+        "recording:e5406fc2-0b13-598c-a202-1a25962d1625",
+        "recording:756e2fc4-e0a0-4042-bd99-54933d779aae",
+        "recording:4ca32c24-b525-4956-a3e5-783f7d66f691",
+        "recording:c9d274eb-1fc8-43c7-9e1e-77e54be3c0df"
+      ],
+      "link": "https://open.spotify.com/playlist/0gb7YR1ZOJ2uv5xSTJ3fCA",
+      "createdAt": 1798181076781,
+      "updatedAt": 1798181076781
+    }
+  ]
+}

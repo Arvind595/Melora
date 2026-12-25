@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_rediscover">Rediscover</string>
+    <string name="widget_rediscover_about">A record from your library, a new one every day</string>
+    <string name="widget_shelf">Shelf</string>
+    <string name="widget_shelf_about">What you added last</string>
+    <string name="widget_search">Search</string>
+    <string name="widget_search_about">Look up music or scan a code</string>
+    <string name="widget_search_hint">Search music</string>
+    <string name="widget_empty">Save some music in Melora and it shows up here</string>
+    <string name="widget_play">Play</string>
+    <string name="widget_next">Another one</string>
+    <string name="widget_scan">Scan a code</string>
+    <string name="read_code">Read code</string>
+    <dimen name="widget_radius">24dp</dimen>
+    <color name="widget_ink">#f7f3ff</color>
+    <color name="widget_ink_quiet">#c4bad2</color>
+    <color name="widget_ground">#221631</color>
+</resources>
