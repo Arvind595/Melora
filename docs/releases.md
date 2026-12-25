@@ -58,7 +58,7 @@ The app compares each download with the checksum GitHub calculated for it, and t
 
 ## Publish the website
 
-The page in `site/` offers the newest files of both channels and shows sets that were shared as a code.
+The page in `site/` offers the newest files of both channels and shows sets that were shared as a code. `site/privacy.html` says what Melora does with data. Keep it true when the app changes, since Google sign-in relies on it.
 
 1. In the repository, open **Settings → Pages** and choose **GitHub Actions** as the source.
 2. Run **Deploy the website** under **Actions**.

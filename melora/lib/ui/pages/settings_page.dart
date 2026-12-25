@@ -12,6 +12,7 @@ import '../../data/backup.dart';
 import '../../data/settings.dart';
 import '../../players/regions.dart';
 import '../../players/services.dart';
+import '../../share/share_code.dart' show meloraWeb;
 import '../../update/updates.dart';
 import '../actions.dart';
 import '../app_scope.dart';
@@ -212,6 +213,11 @@ class SettingsPage extends StatelessWidget {
                       'Cover Art Archive',
                       icon: LucideIcons.externalLink,
                       onTap: () => context.openWeb('https://coverartarchive.org'),
+                    ),
+                    MeloraChip(
+                      'Privacy',
+                      icon: LucideIcons.shieldCheck,
+                      onTap: () => context.openWeb('${meloraWeb}privacy.html'),
                     ),
                     MeloraChip(
                       'Licences',

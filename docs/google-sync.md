@@ -10,20 +10,32 @@ Google wants every app that signs people in to be registered once. That takes ab
 2. Open the project list at the top, choose **New project**, call it `Melora` and create it. Make sure it is selected afterwards.
 3. Open [the page of the Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) and press **Enable**.
 
-## 2. Say what the app is
+## 2. Put the website online
+
+Google only publishes an app that has a public home page and a privacy policy. Melora's website has both, see [Publish the website](releases.md#publish-the-website). Do that first.
+
+## 3. Say what the app is
 
 1. Open **Google Auth Platform** from the menu and press **Get started**.
-2. Enter `Melora` as the name and choose your address for support. Under **Audience** choose **External**. Enter your address as the contact, agree to the policy, and create it.
-3. Open **Data Access**, press **Add or remove scopes**, and add this one:
+2. Enter `Melora` as the name and choose your address for support. Google shows it to people who sign in. Under **Audience** choose **External**. Enter your address as the contact, agree to the policy, and create it.
+3. Open **Branding** and enter these. Leave the logo empty, because with one Google wants to review the app first.
+
+   | Field | Value |
+   | --- | --- |
+   | Application home page | `https://arvind595.github.io/Melora/` |
+   | Application privacy policy link | `https://arvind595.github.io/Melora/privacy.html` |
+   | Authorised domains | `arvind595.github.io` |
+
+4. Open **Data Access**, press **Add or remove scopes**, and enter this one in the field at the bottom of the list. Confirm with **Update**, then **Save**.
 
    ```
    https://www.googleapis.com/auth/drive.appdata
    ```
 
-   Google counts it as not sensitive, so the app needs no review.
-4. Open **Audience** and press **Publish app**. While an app is in testing, Google signs everyone out after seven days.
+   Google counts it as not sensitive, so the app needs no review for it.
+5. Open **Audience** and press **Publish app**. While an app is in testing, only testers can sign in, and Google signs them out after seven days.
 
-## 3. Add the two apps
+## 4. Add the two apps
 
 Open **Clients** and create two of them.
 
@@ -53,7 +65,7 @@ A build that is signed with another key needs an Android client of its own. This
 & "$env:ProgramFiles\Android\Android Studio\jbr\bin\keytool.exe" -list -v -keystore artifacts\android-build\debug.keystore -storepass android
 ```
 
-## 4. Build and sign in
+## 5. Build and sign in
 
 Build the app again, so that it contains the new file, then choose **Sign in** in Melora. It can take a few minutes until Google knows a new client.
 
@@ -73,8 +85,8 @@ On Windows the browser opens for signing in. On Android you pick one of the phon
 
 | Message | What helps |
 | --- | --- |
-| This copy of Melora can't sign in yet | The JSON file was missing when the app was built. See step 3. |
+| This copy of Melora can't sign in yet | The JSON file was missing when the app was built. See step 4. |
 | Google doesn't recognise this copy of Melora | The Android client has another package name or fingerprint, or the client is only a few minutes old. |
 | The Google Drive API is switched off | See step 1. |
-| Signed out after a week | The app is still in testing. Publish it, see step 2. |
+| Signed out after a week | The app is still in testing. Publish it, see step 3. |
 | Sync needs you | Google ended the sign-in, for example after a new password. Sign in again. |
