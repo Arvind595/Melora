@@ -132,3 +132,11 @@ footer p { max-width: 76ch; }
   html { scroll-behavior: auto; }
   * { transition: none !important; }
 }
+
+/* ---- pages that are only text */
+#text { background: linear-gradient(var(--plum), var(--canvas) 420px); padding-block: clamp(32px, 6vw, 76px) clamp(48px, 7vw, 96px); display: grid; gap: 16px; }
+#text > * { max-width: 68ch; }
+#text h2 { font-size: clamp(23px, 2.6vw, 29px); margin-top: 28px; }
+#text p, #text li { color: var(--ink-2); }
+#text strong { color: var(--ink); font-weight: 640; }
+#text ul { margin: 0; padding-left: 1.2em; display: grid; gap: 10px; }
