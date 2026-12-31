@@ -203,8 +203,8 @@ class AppServices {
   }
 }
 
-/// Looks up genres, exact service links and photos for saved items, one by one
-/// in the background.
+/// Looks up genres, exact links and pictures for saved items, one by one in the
+/// background.
 class Enricher {
   Enricher(this._library, this._catalog, this._settings);
 
@@ -216,10 +216,11 @@ class Enricher {
   bool _busy = false;
 
   void add(Iterable<String> keys) {
-    if (!_settings.value.enrichOnSave) return;
+    final all = _settings.value.enrichOnSave;
     for (final key in keys) {
       final item = _library.item(key);
-      if (item != null && !item.enriched && !item.entity.manual) _queue.add(key);
+      if (item == null || item.enriched || item.entity.manual) continue;
+      if (all || item.entity.isStale(DateTime.now())) _queue.add(key);
     }
     unawaited(_run());
   }

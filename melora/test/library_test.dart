@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:melora/core/format.dart';
 import 'package:melora/core/hybrid_clock.dart';
+import 'package:melora/core/ids.dart';
 import 'package:melora/core/text.dart';
 import 'package:melora/data/backup.dart';
 import 'package:melora/data/database.dart';
@@ -11,6 +12,7 @@ import 'package:melora/data/library.dart';
 import 'package:melora/data/record_store.dart';
 import 'package:melora/data/settings.dart';
 import 'package:melora/models/music.dart';
+import 'package:melora/models/title_ids.dart';
 import 'package:melora/players/services.dart';
 
 import 'support/device.dart' show TestClock, song;
@@ -512,7 +514,8 @@ void main() {
     test('CSV quotes cells and defuses formulas', () {
       final csv = exporter.build(ExportFormat.csv);
       expect(csv, contains('"\'=A Night, ""live"""'));
-      expect(csv.split('\r\n').first, endsWith('Notes,Added,MusicBrainz'));
+      expect(csv.split('\r\n').first, endsWith('Notes,Added,Page,Want to watch,Watched on'));
+      expect(csv, contains('https://musicbrainz.org/recording/${bohemian.mbid},,\r\n'));
     });
 
     test('the links page is self-contained and escaped', () {
@@ -525,6 +528,65 @@ void main() {
         containsPair('playlist', containsPair('title', 'Chill & <Calm>')),
       );
       expect(exporter.build(ExportFormat.links), contains('Queen - Bohemian Rhapsody\nhttps://'));
+      expect(html, isNot(contains('TVmaze')));
+    });
+
+    test('movies and shows bring their own page, and what was watched', () {
+      const imdb = 'https://www.imdb.com/title/tt1160419/', maze = 'https://www.tvmaze.com/shows/44933';
+      final dune = library.save(
+        ScreenTitle(
+          type: ItemType.movie,
+          mbid: TitleDb.imdb.idFor(1160419),
+          title: 'Dune',
+          credit: 'Denis Villeneuve',
+          date: '2021-09-15',
+          minutes: 155,
+          links: const {'imdb': imdb},
+        ),
+      );
+      final severance = library.save(
+        ScreenTitle(
+          type: ItemType.show,
+          mbid: TitleDb.tvmaze.idFor(44933),
+          title: 'Severance',
+          credit: 'Apple TV',
+          date: '2022-02-18',
+          links: const {'tvmaze': maze},
+        ),
+      );
+      final byHand = library.save(
+        ScreenTitle(type: ItemType.movie, mbid: newUuid(), title: 'Our holiday', manual: true),
+      );
+      library
+        ..setWatch(dune.key, const Watch(on: '2026-12-31'))
+        ..setWatch(severance.key, const Watch(wanted: true));
+      final titles = Exporter(
+        name: 'To watch',
+        items: [
+          for (final one in [dune, severance, byHand]) library.item(one.key)!,
+        ],
+        prefs: Settings.fromJson(const {'region': 'in'}).links,
+        serviceId: 'spotify',
+        now: DateTime.utc(2026, 12, 3, 10),
+      );
+
+      final rows = titles.build(ExportFormat.csv).split('\r\n');
+      expect(rows[1], startsWith('Movie,Dune,Denis Villeneuve,,2021,2:35:00,'));
+      expect(rows[1], endsWith(',$imdb,,2026-12-31'));
+      expect(rows[2], endsWith(',$maze,Yes,'));
+      expect(rows[3], endsWith(',,,'));
+      expect(
+        titles.build(ExportFormat.links),
+        startsWith(
+          'To watch\n\nDune (2021)\n$imdb\n\nSeverance (2022)\n$maze\n\nOur holiday\nhttps://www.justwatch.com/in/',
+        ),
+      );
+      expect(titles.build(ExportFormat.text), 'Dune (2021)\nSeverance (2022)\nOur holiday\n');
+      final html = titles.build(ExportFormat.html);
+      expect('class="art tall"'.allMatches(html), hasLength(3));
+      expect(html, allOf(contains('href="$maze"'), contains('from TMDB, OMDb, TVmaze and Wikipedia.')));
+      expect(html, isNot(contains('MusicBrainz')));
+      expect('<track>'.allMatches(titles.build(ExportFormat.xspf)), isEmpty);
     });
   });
 }

@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 
 import '../core/fetch.dart';
+import '../core/json.dart';
 import '../data/database.dart';
 import 'request_queue.dart';
 
@@ -58,7 +59,15 @@ class ApiClient {
 
   int get _now => DateTime.now().millisecondsSinceEpoch;
 
+  /// The user's own key for a database that wants one. It stays on this device:
+  /// neither sync nor backups contain it.
+  String? key(String service) => asText(_db.getMeta('key.$service'));
+  void setKey(String service, String? key) => _db.setMeta('key.$service', key);
+
   /// [getJson], answered from the cache while the last answer is fresh.
+  ///
+  /// An address with a key in it needs another name for the cache, [cacheKey].
+  /// [pick] takes what is needed out of a large answer, and only that is kept.
   Future<Object?> getCached(
     RequestQueue queue,
     Uri uri, {
@@ -66,11 +75,15 @@ class ApiClient {
     int priority = 0,
     int retries = 3,
     CancelToken? cancel,
+    Map<String, String> headers = const {},
+    String? cacheKey,
+    Object? Function(Object? answer)? pick,
   }) async {
-    final key = uri.toString();
+    final key = cacheKey ?? uri.toString();
     final hit = _read(key);
     if (hit != null) return hit.value;
-    final value = await getJson(queue, uri, priority: priority, retries: retries, cancel: cancel);
+    var value = await getJson(queue, uri, priority: priority, retries: retries, cancel: cancel, headers: headers);
+    if (pick != null) value = pick(value);
     final expires = _now + keepFor.inMilliseconds;
     _remember(key, value, expires);
     _db.raw.execute('INSERT OR REPLACE INTO cache (key, value, expires) VALUES (?, ?, ?)', [
@@ -98,37 +111,57 @@ class ApiClient {
     if (_memory.length > _memoryLimit) _memory.remove(_memory.keys.first);
   }
 
-  Future<Object?> getJson(RequestQueue queue, Uri uri, {int priority = 0, int retries = 2, CancelToken? cancel}) async {
+  /// With no [retries] at all it gives up at the first trouble, and sooner. That
+  /// is for when somebody else can be asked instead.
+  Future<Object?> getJson(
+    RequestQueue queue,
+    Uri uri, {
+    int priority = 0,
+    int retries = 2,
+    CancelToken? cancel,
+    Map<String, String> headers = const {},
+  }) async {
+    final limit = Duration(seconds: retries == 0 ? 8 : 15);
     for (var attempt = 0; ; attempt++) {
       try {
         // Retries move up the queue so they aren't stuck behind newer work.
-        return await queue.schedule(() => _fetch(uri, cancel), priority: priority + attempt, cancel: cancel);
+        return await queue.schedule(
+          () => _fetch(uri, headers, limit, queue.source, cancel),
+          priority: priority + attempt,
+          cancel: cancel,
+        );
       } on CatalogException catch (error) {
         cancel?.throwIfCancelled();
         final status = error.status;
         final temporary = status == null || error.isBusy || status >= 500;
         // A busy server turns away some requests at random, so it is worth
         // asking a few more times.
-        if (!temporary || attempt >= (error.isBusy ? retries + _patience : retries)) rethrow;
+        if (!temporary || attempt >= (error.isBusy && retries > 0 ? retries + _patience : retries)) rethrow;
         queue.backOff(error.retryAfter ?? retryDelay * (1 << math.min(attempt, 3)));
       }
     }
   }
 
-  Future<Object?> _fetch(Uri uri, CancelToken? cancel) async {
+  Future<Object?> _fetch(
+    Uri uri,
+    Map<String, String> headers,
+    Duration limit,
+    String source,
+    CancelToken? cancel,
+  ) async {
     try {
       final response = await fetchWithin(
         _http,
-        const Duration(seconds: 15),
+        limit,
         'GET',
         uri,
-        headers: const {'User-Agent': userAgent, 'Accept': 'application/json'},
+        headers: {'User-Agent': userAgent, 'Accept': 'application/json', ...headers},
         cancel: cancel?.whenCancelled,
       );
       if (response.statusCode != 200) {
         final seconds = int.tryParse(response.headers['retry-after'] ?? '');
         throw CatalogException(
-          _describe(response.statusCode),
+          _describe(response.statusCode, source),
           status: response.statusCode,
           retryAfter: seconds == null ? null : Duration(milliseconds: seconds.clamp(1, 60) * 1000 + 250),
         );
@@ -139,25 +172,28 @@ class ApiClient {
     } on CatalogException {
       rethrow;
     } on FormatException {
-      throw const CatalogException('The music database sent an answer Melora can’t read.', status: 502);
+      throw CatalogException('$source sent an answer Melora can’t read.', status: 502);
     } on Exception catch (error) {
       if (cancel?.isCancelled ?? false) throw const CancelledException();
       if (error is SocketException ||
           error is TimeoutException ||
           error is http.ClientException ||
           error is IOException) {
-        throw const CatalogException('Can’t reach the music database. Check your connection.');
+        throw CatalogException('Can’t reach ${_within(source)}. Check your connection.');
       }
       rethrow;
     }
   }
 
-  static String _describe(int status) => switch (status) {
-    400 => 'The music database couldn’t read that search. Try simpler words.',
-    404 => 'This is no longer in the music database.',
-    429 || 503 => 'The music database is busy. Try again in a moment.',
-    >= 500 => 'The music database had a problem. Try again in a moment.',
-    _ => 'The music database turned the request down ($status).',
+  static String _within(String source) => source.replaceFirst(RegExp('^The '), 'the ');
+
+  static String _describe(int status, String source) => switch (status) {
+    400 => '$source couldn’t read that search. Try simpler words.',
+    401 => '$source didn’t accept your key. It may be wrong, or used up for today.',
+    404 => 'This is no longer in ${_within(source)}.',
+    429 || 503 => '$source is busy. Try again in a moment.',
+    >= 500 => '$source had a problem. Try again in a moment.',
+    _ => '$source turned the request down ($status).',
   };
 
   int get cachedCount => _db.raw.select('SELECT count(*) AS n FROM cache').first['n'] as int;

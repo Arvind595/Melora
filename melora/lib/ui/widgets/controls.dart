@@ -322,7 +322,7 @@ class MeloraChip extends StatelessWidget {
 }
 
 /// A few choices side by side with a pill that slides to the chosen one.
-class Segmented<T> extends StatelessWidget {
+class Segmented<T> extends StatefulWidget {
   const Segmented({required this.options, required this.value, required this.onChanged, this.label, super.key});
 
   final List<({T value, String label, int? count, IconData? icon})> options;
@@ -332,10 +332,41 @@ class Segmented<T> extends StatelessWidget {
   /// Says what is being chosen, for screen readers.
   final String? label;
 
+  @override
+  State<Segmented<T>> createState() => _SegmentedState<T>();
+}
+
+class _SegmentedState<T> extends State<Segmented<T>> {
   static const _height = 38.0, _padding = 14.0, _inset = 3.0;
+  final _scroll = ScrollController();
+
+  /// Where the chosen option was when it was last brought into view. It moves
+  /// when another is chosen, and as counts come in.
+  (double, double)? _revealed;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// On a phone there is not always room for every option.
+  void _reveal(double left, double width) {
+    if (!mounted || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    // With a bit of the neighbours, to show that there is more.
+    final target = position.pixels
+        .clamp(math.min<double>(left - 34, left + width + 34 - position.viewportDimension), left - 34)
+        .clamp(0.0, position.maxScrollExtent);
+    if (target == position.pixels) return;
+    context.reducedMotion
+        ? _scroll.jumpTo(target)
+        : _scroll.animateTo(target, duration: context.motion(260), curve: MeloraCurves.emphasized);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final Segmented(:options, :value, :onChanged, :label) = widget;
     final c = context.colors;
     final scaler = MediaQuery.textScalerOf(context);
     double measure(String text, TextStyle style) {
@@ -360,10 +391,16 @@ class Segmented<T> extends StatelessWidget {
     ];
     final index = math.max(0, options.indexWhere((o) => o.value == value));
     final left = widths.take(index).fold(0.0, (a, b) => a + b);
+    final place = (left, widths[index]);
+    if (place != _revealed) {
+      _revealed = place;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(left, widths[index]));
+    }
     return Semantics(
       container: true,
       label: label,
       child: SingleChildScrollView(
+        controller: _scroll,
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
         child: Container(

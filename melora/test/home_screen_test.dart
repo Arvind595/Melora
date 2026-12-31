@@ -13,6 +13,7 @@ import 'package:melora/data/library.dart';
 import 'package:melora/data/record_store.dart';
 import 'package:melora/data/settings.dart';
 import 'package:melora/models/music.dart';
+import 'package:melora/models/title_ids.dart';
 import 'package:melora/ui/home_screen.dart';
 
 import 'support/shots.dart';
@@ -110,6 +111,18 @@ void main() {
         for (final list in ['recent', 'rediscover'])
           for (final r in written()[list] as List) r['picture'],
       });
+    });
+  });
+
+  testWidgets('movies and shows stay off the home screen, whose places are for records', (tester) async {
+    await tester.runAsync(() async {
+      library
+        ..save(song(1))
+        ..save(ScreenTitle(type: ItemType.movie, mbid: TitleDb.imdb.idFor(1160419), title: 'Dune'));
+      await screen.update();
+      for (final list in ['recent', 'rediscover']) {
+        expect([for (final r in written()[list] as List) r['title']], ['Song 1']);
+      }
     });
   });
 

@@ -265,13 +265,13 @@ class _RecordCrateState extends State<RecordCrate> with TickerProviderStateMixin
     final x = (near * side * 0.7 + (offset - near) * side * 0.3) * arrived;
     final front = 1 - (offset.abs() * 1.7).clamp(0.0, 1.0);
     final fade = (1 - (offset.abs() - around + 1.5).clamp(0.0, 1.0)) * arrived;
+    final entity = _at(index).entity;
     // Makes room for the disc, so the pair is centred and not just the sleeve.
-    final shift = -side * 0.17 * front * arrived;
+    final shift = SleeveWithDisc.hasDisc(entity.type) ? -side * 0.17 * front * arrived : 0.0;
     final transform = Matrix4.identity()
       ..setEntry(3, 2, 0.0011)
       ..translateByDouble(x + shift, 0, near.abs() * side * 0.34, 1)
       ..rotateY(-near * 0.92 * arrived);
-    final entity = _at(index).entity;
     return Transform(
       key: ValueKey(_at(index).key),
       alignment: Alignment.center,
@@ -284,30 +284,37 @@ class _RecordCrateState extends State<RecordCrate> with TickerProviderStateMixin
             cursor: SystemMouseCursors.click,
             child: SizedBox.square(
               dimension: side,
-              child: Stack(
-                fit: StackFit.expand,
-                clipBehavior: Clip.none,
-                children: [
-                  SleeveWithDisc(
-                    entity: entity,
-                    open: AlwaysStoppedAnimation(front * arrived),
-                    turn: index == _front ? _turn : kAlwaysDismissedAnimation,
-                    reach: 0.36,
-                    heroTag: index == _front ? 'crate/${entity.key}' : null,
-                    shadow: true,
-                  ),
-                  // Records at the side stand in the shade.
-                  IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(
-                          entity.type == ItemType.artist ? side / 2 : sleeveRadius(side),
-                        ),
-                        color: context.colors.canvas.withValues(alpha: (offset.abs() * 0.26).clamp(0, 0.55)),
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: Cover.ratioOf(entity.type),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    clipBehavior: Clip.none,
+                    children: [
+                      SleeveWithDisc(
+                        entity: entity,
+                        open: AlwaysStoppedAnimation(front * arrived),
+                        turn: index == _front ? _turn : kAlwaysDismissedAnimation,
+                        reach: 0.36,
+                        heroTag: index == _front ? 'crate/${entity.key}' : null,
+                        shadow: true,
                       ),
-                    ),
+                      // Records at the side stand in the shade.
+                      IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(
+                              entity.type == ItemType.artist
+                                  ? side / 2
+                                  : sleeveRadius(side * Cover.ratioOf(entity.type)),
+                            ),
+                            color: context.colors.canvas.withValues(alpha: (offset.abs() * 0.26).clamp(0, 0.55)),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -377,8 +384,8 @@ class _Caption extends StatelessWidget {
   }
 }
 
-/// Opens an item in the user's main player. A long press or right click offers
-/// the others.
+/// Opens an item in the user's main player, or shows where a movie or show can
+/// be watched. A long press or right click offers the others.
 class PlayButton extends StatelessWidget {
   const PlayButton(this.entity, {super.key});
   final MusicEntity entity;
@@ -394,7 +401,11 @@ class PlayButton extends StatelessWidget {
         onLongPress: () => context.showPlayers(entity),
         onSecondaryTapUp: (d) => context.showPlayers(entity, at: d.globalPosition),
         child: MeloraButton(
-          main == null ? 'Choose a player' : 'Open in ${main.name}',
+          !entity.type.isMusic
+              ? 'Where to watch'
+              : main == null
+              ? 'Choose a player'
+              : 'Open in ${main.name}',
           icon: LucideIcons.play,
           kind: ButtonKind.primary,
           onPressed: () => context.openIn(entity),

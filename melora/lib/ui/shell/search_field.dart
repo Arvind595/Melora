@@ -114,7 +114,7 @@ class _SearchFieldState extends State<SearchField> {
                   textInputAction: TextInputAction.search,
                   style: MeloraText.body.copyWith(color: c.ink, height: 1.3),
                   decoration: InputDecoration(
-                    hintText: 'Search songs, albums and artists',
+                    hintText: 'Search music, movies and TV shows',
                     filled: false,
                     isCollapsed: true,
                     border: InputBorder.none,

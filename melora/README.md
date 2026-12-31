@@ -19,11 +19,11 @@ Windows needs no plugins with native parts, so Developer Mode can stay off. What
 | Folder | What is in it |
 | --- | --- |
 | `lib/data` | The library: records with a time stamp per field in SQLite, settings, backups |
-| `lib/catalog` | MusicBrainz and its neighbours, with a queue that keeps to their limits |
+| `lib/catalog` | MusicBrainz and its neighbours, and the databases of movies and TV shows, with queues that keep to their limits |
 | `lib/sync` | Signing in with Google, the folder in Drive, and merging |
 | `lib/import` | Reading links, files and lists, and matching them with the catalog |
 | `lib/share` | Codes: packing sets and libraries, and reading them from a picture |
-| `lib/players` | The music services and their links |
+| `lib/players` | The music services, JustWatch and others for movies and TV shows, and their links |
 | `lib/update` | Looking for new versions and fetching them |
 | `lib/ui` | Pages, panels, widgets and the materials in `theme` |
 | `shaders` | The moving background and Liquid Glass |
@@ -52,9 +52,16 @@ build\windows\x64\runner\Debug\melora.exe --data-dir=C:\Temp\one --google=http:/
 
 `tool/drive.dart` is the app with a remote control over HTTP, for scripts.
 
+The tests bring their own answers. To see what the databases of movies and TV shows really say, ask them. The file explains how to look up other titles and use your keys.
+
+```powershell
+flutter test tool/titles_test.dart
+```
+
 ## Things to know
 
 - The database keeps one row per song, set or setting, with a stamp for each field. Merging two libraries takes the newer value of every field, and doing it twice changes nothing.
-- The link in a set's code has `#M1` before the data, and the frames of a moving code begin with `MELORA:`. Older apps have to be able to tell what they can read, so change the letters when the format changes.
+- The link in a set's code has `#M1` before the data, and the frames of a moving code begin with `MELORA:`. Older apps have to be able to tell what they can read, so change the letters when the format changes. Movies and TV shows came without that: Melora 1.0 turns down a whole code that has one, because it doesn't know their kind.
+- The id of a movie or show is its number in one of the databases, in the shape of a MusicBrainz id: `lib/models/title_ids.dart`. These ids are in libraries and codes, and the website reads them too, so new databases go to the end of the list.
 - The colours of drawn sleeves come from the id of the record, with the same rule as in the web app and on the website.
 - The example playlist is `assets/starter/must_have.json`. `tool/starter_test.dart` makes it from a link.

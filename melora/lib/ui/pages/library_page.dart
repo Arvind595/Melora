@@ -12,7 +12,6 @@ import '../actions.dart';
 import '../app_scope.dart';
 import '../panels/export_panel.dart';
 import '../panels/share_panel.dart';
-import '../panels/song_form.dart';
 import '../panels/tags_panel.dart';
 import '../shell/shell_controller.dart';
 import '../theme/theme.dart';
@@ -22,6 +21,7 @@ import '../widgets/menu.dart';
 import '../widgets/page.dart';
 import '../widgets/panel.dart';
 import '../widgets/states.dart';
+import '../widgets/watch.dart';
 import 'shelf_view.dart';
 
 /// The items [filter] lets through, in the order of [sort].
@@ -35,6 +35,7 @@ List<LibraryItem> arrange(Library library, LibraryFilter filter, LibrarySort sor
           !(filter.unsorted && filed.contains(item.key)) &&
           item.rating >= filter.minRating &&
           filter.tags.every(item.tags.contains) &&
+          (filter.watch?.isOn(item.watch) ?? true) &&
           (filter.decade == null ||
               (item.type != ItemType.artist && (item.entity.year ?? 0) ~/ 10 * 10 == filter.decade)) &&
           (filter.text.trim().isEmpty || containsWords(library.searchText(item), filter.text)))
@@ -93,6 +94,9 @@ class _LibraryPageState extends State<LibraryPage> {
   bool _selecting = false;
   int? _anchor;
   List<LibraryItem> _shown = const [];
+
+  /// Whether the grid shows nothing but posters.
+  bool get _tall => _shown.isNotEmpty && _shown.every((item) => !item.type.isMusic);
 
   @override
   void initState() {
@@ -168,7 +172,7 @@ class _LibraryPageState extends State<LibraryPage> {
       case LibraryView.list:
         offset = index * EntityRow.height;
       case LibraryView.grid:
-        final (:columns, :height) = CardGrid.layout(context, width);
+        final (:columns, :height) = CardGrid.layout(context, width, tall: _tall);
         offset = index ~/ columns * (height + CardGrid.rowGap);
       case LibraryView.shelf:
         offset = index ~/ ShelfView.columnsFor(context, width) * (ShelfView.rowHeight(context) + ShelfView.gap);
@@ -255,11 +259,11 @@ class _LibraryPageState extends State<LibraryPage> {
     child: EmptyState(
       icon: LucideIcons.heart,
       title: 'Nothing saved yet',
-      text: 'Press the heart on any song, album or artist and it lands here.',
+      text: 'Press the heart on any song, album, artist, movie or TV show and it lands here.',
       actions: [
-        MeloraButton('Search music', icon: LucideIcons.search, kind: ButtonKind.primary, onPressed: _shell.focusSearch),
+        MeloraButton('Search', icon: LucideIcons.search, kind: ButtonKind.primary, onPressed: _shell.focusSearch),
         MeloraButton('Paste a list', onPressed: () => _shell.go(Section.import)),
-        MeloraButton('Add a song by hand', onPressed: () => showSongForm(context)),
+        Builder(builder: (context) => MeloraButton('Add by hand', onPressed: context.addByHand)),
       ],
     ),
   );
@@ -277,7 +281,9 @@ class _LibraryPageState extends State<LibraryPage> {
     final types = Segmented<ItemType?>(
       label: 'Kind of item',
       value: filter.type,
-      onChanged: (type) => _filter((f) => f.copyWith(type: () => type)),
+      // Music has no such marks, so nothing would be left of it.
+      onChanged: (type) =>
+          _filter((f) => f.copyWith(type: () => type, watch: type?.isMusic ?? false ? () => null : null)),
       options: [
         (value: null, label: 'All', count: library.length, icon: null),
         for (final type in ItemType.values) (value: type, label: type.many, count: count(type), icon: null),
@@ -300,7 +306,7 @@ class _LibraryPageState extends State<LibraryPage> {
         onChanged: (value) => _filter((f) => f.copyWith(text: value)),
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
-          hintText: 'Filter by title, artist, tag or note',
+          hintText: 'Filter by title, ${filter.type?.isMusic ?? true ? 'artist, ' : ''}tag or note',
           prefixIcon: Icon(LucideIcons.listFilter, size: 17, color: c.ink3),
           suffixIcon: filter.text.isEmpty
               ? null
@@ -343,6 +349,19 @@ class _LibraryPageState extends State<LibraryPage> {
       ),
     );
     final chips = _activeChips(context, library, filter);
+    final titles = library.items.where((i) => !i.type.isMusic && (filter.type == null || i.type == filter.type));
+    final marks = [
+      if (titles.isNotEmpty)
+        for (final mark in WatchMark.values)
+          MeloraChip(
+            mark.label,
+            icon: mark.icon,
+            count: titles.where((i) => mark.isOn(i.watch)).length,
+            selected: filter.watch == mark,
+            onTap: () => _filter((f) => f.copyWith(watch: () => f.watch == mark ? null : mark)),
+          ),
+    ];
+    final tall = _tall;
     return [
       PageSection(
         bottom: 14,
@@ -398,7 +417,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 ],
               ),
       ),
-      if (chips.isNotEmpty)
+      if (marks.isNotEmpty || chips.isNotEmpty)
         PageSection(
           bottom: 14,
           child: Wrap(
@@ -406,13 +425,15 @@ class _LibraryPageState extends State<LibraryPage> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              ...marks,
               ...chips,
-              MeloraButton(
-                'Clear all',
-                kind: ButtonKind.ghost,
-                small: true,
-                onPressed: () => _filter((f) => f.cleared()),
-              ),
+              if (chips.isNotEmpty)
+                MeloraButton(
+                  'Clear all',
+                  kind: ButtonKind.ghost,
+                  small: true,
+                  onPressed: () => _filter((f) => f.cleared()),
+                ),
             ],
           ),
         ),
@@ -443,12 +464,14 @@ class _LibraryPageState extends State<LibraryPage> {
             child: switch (view) {
               LibraryView.grid => CardGrid(
                 count: _shown.length,
+                tall: tall,
                 builder: (context, i) => Appear(
                   index: i,
                   child: EntityCard(
                     _shown[i].entity,
                     key: ValueKey(_shown[i].key),
                     place: 'library',
+                    tall: tall,
                     selection: _selectionOf(_shown[i]),
                     onTap: () => _pressed(i),
                     onLongPress: () => _toggle(i),
@@ -520,8 +543,9 @@ class _LibraryPageState extends State<LibraryPage> {
   void _showOptions(BuildContext context, LibraryFilter filter) => showMeloraMenu(
     context,
     entries: [
-      MenuEntry(LucideIcons.plus, 'Add a song by hand', () => showSongForm(this.context)),
-      MenuEntry(LucideIcons.clipboardPaste, 'Bring in music', () => _shell.go(Section.import)),
+      for (final type in typesByHand)
+        MenuEntry(LucideIcons.plus, 'Add a ${type.word} by hand', () => this.context.addByHand(type: type)),
+      MenuEntry(LucideIcons.clipboardPaste, 'Import a list or playlist', () => _shell.go(Section.import)),
       MenuEntry(LucideIcons.qrCode, 'Share your library', () => shareLibrary(this.context)),
       MenuEntry(LucideIcons.tags, 'Manage tags', () => showTagsPanel(this.context)),
       MenuEntry(
@@ -648,7 +672,7 @@ class _FilterPanel extends StatelessWidget {
               'Tags',
               child: library.tags.isEmpty
                   ? Text(
-                      'Tags you add to saved music appear here.',
+                      'Tags you add to what you saved appear here.',
                       style: MeloraText.meta.copyWith(color: context.colors.ink3),
                     )
                   : Wrap(

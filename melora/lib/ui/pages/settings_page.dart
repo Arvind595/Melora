@@ -5,7 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../catalog/api_client.dart' show appVersion;
+import '../../catalog/api_client.dart' show CatalogException, appVersion;
+import '../../catalog/title_sources.dart';
 import '../../core/format.dart';
 import '../../core/ids.dart';
 import '../../data/backup.dart';
@@ -78,7 +79,7 @@ class SettingsPage extends StatelessWidget {
                   'Background in details',
                   text: s.background.about,
                   Segmented<DetailBackground>(
-                    label: 'Background while a song, album, artist or set is open',
+                    label: 'Background while an item or a set is open',
                     value: s.background,
                     onChanged: (background) => settings.update((s) => s.copyWith(background: background)),
                     options: [
@@ -126,22 +127,27 @@ class SettingsPage extends StatelessWidget {
                   desktop ? 'Prefer the Spotify app' : 'Prefer installed apps',
                   desktop
                       ? 'Opens the desktop app instead of the website when it is installed.'
-                      : 'Opens the music app instead of your browser when it is installed.',
+                      : 'Opens the app of a service instead of your browser when it is installed.',
                   s.preferApps,
                   (on) => settings.update((s) => s.copyWith(preferApps: on)),
                 ),
-                _Pick('Store region', 'For Apple Music and Amazon Music.', countryName(s.region) ?? s.region, [
-                  for (final region in {
-                    s.region,
-                    ...storeRegions,
-                  }.toList()..sort((a, b) => countryName(a)!.compareTo(countryName(b)!)))
-                    MenuEntry(
-                      null,
-                      countryName(region)!,
-                      () => settings.update((s) => s.copyWith(region: region)),
-                      checked: region == s.region,
-                    ),
-                ]),
+                _Pick(
+                  'Store region',
+                  'For Apple Music, Amazon Music and JustWatch.',
+                  countryName(s.region) ?? s.region,
+                  [
+                    for (final region in {
+                      s.region,
+                      ...storeRegions,
+                    }.toList()..sort((a, b) => countryName(a)!.compareTo(countryName(b)!)))
+                      MenuEntry(
+                        null,
+                        countryName(region)!,
+                        () => settings.update((s) => s.copyWith(region: region)),
+                        checked: region == s.region,
+                      ),
+                  ],
+                ),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: MeloraButton(
@@ -164,7 +170,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Toggle(
                   'Look up more after saving',
-                  'Finds genres, exact links to your services and artist photos.',
+                  'Finds genres, exact links to your services, artist photos and posters.',
                   s.enrichOnSave,
                   (on) => settings.update((s) => s.copyWith(enrichOnSave: on)),
                 ),
@@ -184,10 +190,17 @@ class SettingsPage extends StatelessWidget {
                 ),
               ],
             ),
+            _Section(
+              title: 'Movies and TV shows',
+              text:
+                  'Both work without a key: shows come from TVmaze and movies from Wikipedia. '
+                  'Free keys of your own add more. They stay on this device and are neither synced nor in backups.',
+              children: [for (final source in context.app.catalog.titles.withKeys) _KeyField(source)],
+            ),
             const _Section(
               title: 'Your data',
               text:
-                  'Backups hold your library, sets, tags, notes, ratings and services. '
+                  'Backups hold your library, sets, tags, notes, ratings, watched marks and services. '
                   'Files from the earlier Android and web versions of Melora work too.',
               children: [_Data()],
             ),
@@ -199,6 +212,28 @@ class SettingsPage extends StatelessWidget {
                   'Melora $appVersion. Music data comes from MusicBrainz, covers from the Cover Art Archive, '
                   'play counts from ListenBrainz and summaries from Wikipedia. Service names belong to their owners.',
                   style: MeloraText.body.copyWith(fontSize: 14.5, color: context.colors.ink2),
+                ),
+                Text(
+                  'Movies and TV shows come from TVmaze (CC BY-SA), OMDb (CC BY-NC 4.0), TMDB, Wikipedia and Wikidata.',
+                  style: MeloraText.body.copyWith(fontSize: 14.5, color: context.colors.ink2),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: [
+                    // TMDB wants its logo here, unchanged and smaller than Melora's own, with these very words.
+                    Image.asset(
+                      'assets/credits/tmdb.png',
+                      height: 12,
+                      filterQuality: FilterQuality.medium,
+                      semanticLabel: 'TMDB',
+                    ),
+                    Text(
+                      'This application uses TMDB and the TMDB APIs but is not endorsed, certified, '
+                      'or otherwise approved by TMDB.',
+                      style: MeloraText.meta.copyWith(color: context.colors.ink3, height: 1.4),
+                    ),
+                  ],
                 ),
                 Wrap(
                   spacing: 8,
@@ -213,6 +248,21 @@ class SettingsPage extends StatelessWidget {
                       'Cover Art Archive',
                       icon: LucideIcons.externalLink,
                       onTap: () => context.openWeb('https://coverartarchive.org'),
+                    ),
+                    MeloraChip(
+                      'TVmaze',
+                      icon: LucideIcons.externalLink,
+                      onTap: () => context.openWeb('https://www.tvmaze.com'),
+                    ),
+                    MeloraChip(
+                      'TMDB',
+                      icon: LucideIcons.externalLink,
+                      onTap: () => context.openWeb('https://www.themoviedb.org'),
+                    ),
+                    MeloraChip(
+                      'OMDb',
+                      icon: LucideIcons.externalLink,
+                      onTap: () => context.openWeb('https://www.omdbapi.com'),
                     ),
                     MeloraChip(
                       'Privacy',
@@ -567,6 +617,132 @@ class _ServiceFormState extends State<_ServiceForm> {
   );
 }
 
+/// Takes the user's own key for a movie database, and tries it.
+class _KeyField extends StatefulWidget {
+  const _KeyField(this.source);
+  final KeyedSource source;
+
+  @override
+  State<_KeyField> createState() => _KeyFieldState();
+}
+
+class _KeyFieldState extends State<_KeyField> {
+  final _text = TextEditingController();
+  late final _shell = context.shell;
+
+  /// Only changes once a new key has been tried.
+  late bool _hasKey = widget.source.isReady;
+  bool _trying = false;
+  late String? _problem = widget.source.refusal;
+
+  /// A space or a slash means that more than the key was copied.
+  static final _notInKeys = RegExp(r'[^\w.-]');
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _try(String typed) async {
+    final key = typed.trim(), name = widget.source.name;
+    if (key.isEmpty || _trying) return;
+    if (key.contains(_notInKeys)) {
+      setState(() => _problem = 'This is more than a key. Copy only the key itself.');
+      return;
+    }
+    setState(() {
+      _trying = true;
+      _problem = null;
+    });
+    try {
+      final works = await widget.source.setKey(key);
+      _shell
+        ..search.again()
+        ..say(works ? 'Your $name key works' : 'Your $name key is saved. There was no connection to try it.');
+      // An undone removal comes from elsewhere, and leaves what is typed here alone.
+      if (mounted && _text.text == typed) _text.clear();
+    } on CatalogException catch (error) {
+      _problem = error.message;
+    } finally {
+      _trying = false;
+      _hasKey = widget.source.isReady;
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _remove() {
+    final key = widget.source.key!;
+    widget.source.forgetKey();
+    setState(() => _hasKey = false);
+    _shell
+      ..search.again()
+      ..say('Removed your ${widget.source.name} key', action: 'Undo', onAction: () => _try(key));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final source = widget.source;
+    final (adds, where) = switch (source) {
+      Tmdb() => ('Posters, cast and many more titles.', 'Its API key and its access token both work.'),
+      _ => (
+        'Scores from IMDb, Rotten Tomatoes and Metacritic.',
+        'It sends the key by mail, with a link to activate it.',
+      ),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        _Line(
+          source.name,
+          text: '$adds ${_hasKey ? 'Your key is in place.' : where}',
+          _hasKey
+              ? MeloraButton('Remove key', small: true, onPressed: _trying ? null : _remove)
+              : MeloraButton(
+                  'Get a free key',
+                  icon: LucideIcons.externalLink,
+                  small: true,
+                  onPressed: () => context.openWeb(source.keyPage),
+                ),
+        ),
+        TextField(
+          controller: _text,
+          readOnly: _trying,
+          autocorrect: false,
+          enableSuggestions: false,
+          enableIMEPersonalizedLearning: false,
+          decoration: InputDecoration(
+            hintText: _hasKey ? 'Paste another key to replace it' : 'Paste your ${source.name} key',
+            errorText: _problem,
+            errorMaxLines: 3,
+            prefixIcon: Icon(
+              _hasKey ? LucideIcons.circleCheck : LucideIcons.keyRound,
+              size: 17,
+              color: _hasKey ? c.good : c.ink3,
+            ),
+            suffixIcon: _text.text.trim().isEmpty
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                    child: MeloraButton(
+                      'Save key',
+                      kind: ButtonKind.primary,
+                      small: true,
+                      busy: _trying,
+                      onPressed: () => _try(_text.text),
+                    ),
+                  ),
+          ),
+          onChanged: (_) => setState(() => _problem = null),
+          onSubmitted: _try,
+        ),
+      ],
+    );
+  }
+}
+
 class _UpdateSettings extends StatelessWidget {
   const _UpdateSettings();
 
@@ -718,7 +894,7 @@ class _DeletePanelState extends State<_DeletePanel> {
         children: [
           Text(
             'This removes ${describeCount(library.items)}${library.sets.isEmpty ? '' : ' and ${plural(library.sets.length, 'set')}'}, '
-            'with all notes, tags and ratings${synced ? ', from every device signed in to your account' : ''}. '
+            'with all notes, tags, ratings and watched marks${synced ? ', from every device signed in to your account' : ''}. '
             'It can’t be undone, so back up first if you might want it again.',
             style: MeloraText.body.copyWith(color: context.colors.ink2),
           ),

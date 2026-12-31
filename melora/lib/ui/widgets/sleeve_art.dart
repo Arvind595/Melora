@@ -90,7 +90,15 @@ class SleevePainter extends CustomPainter {
     final print = _prints.remove(key) ?? _makePrint();
     _prints[key] = print;
     try {
-      paintImage(canvas: canvas, rect: Offset.zero & size, image: print, filterQuality: FilterQuality.medium);
+      paintImage(
+        canvas: canvas,
+        rect: Offset.zero & size,
+        image: print,
+        fit: BoxFit.cover,
+        // On a poster the right side is cut off, since the letters begin on the left.
+        alignment: Alignment.centerLeft,
+        filterQuality: FilterQuality.medium,
+      );
     } on ui.PictureRasterizationException {
       // The graphics chip had no room for it.
       _prints.remove(key);

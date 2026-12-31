@@ -232,9 +232,12 @@ class LineSkeletons extends StatelessWidget {
 }
 
 class CardSkeletons extends StatelessWidget {
-  const CardSkeletons({this.count = 6, this.round = false, super.key});
+  const CardSkeletons({this.count = 6, this.round = false, this.tall = false, super.key});
   final int count;
   final bool round;
+
+  /// For posters.
+  final bool tall;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -253,7 +256,7 @@ class CardSkeletons extends StatelessWidget {
                   children: [
                     _SkeletonState.block(
                       width: tile,
-                      height: tile,
+                      height: tall ? tile * 1.5 : tile,
                       radius: 7,
                       shape: round ? BoxShape.circle : BoxShape.rectangle,
                     ),

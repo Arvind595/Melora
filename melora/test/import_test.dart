@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:melora/catalog/api_client.dart';
 import 'package:melora/catalog/catalog.dart';
+import 'package:melora/catalog/titles.dart' show TitleCatalog;
 import 'package:melora/core/ids.dart';
 import 'package:melora/core/titles.dart';
 import 'package:melora/data/database.dart';
@@ -20,6 +21,7 @@ import 'package:melora/import/matcher.dart';
 import 'package:melora/import/web_page.dart';
 import 'package:melora/models/described.dart';
 import 'package:melora/models/music.dart';
+import 'package:melora/models/title_ids.dart';
 
 Uint8List bytes(String text) => Uint8List.fromList(utf8.encode(text));
 
@@ -268,6 +270,31 @@ void main() {
       expect([for (final one in lines.items) one.url], [a, b]);
     });
 
+    test('to movies and shows are read by the number in them', () async {
+      final reader = answering(const {});
+      for (final (link, type, db, number) in const [
+        ('https://www.imdb.com/title/tt1160419/?ref_=nv_sr_1', ItemType.movie, TitleDb.imdb, 1160419),
+        ('https://m.imdb.com/de/title/tt31193180/', ItemType.movie, TitleDb.imdb, 31193180),
+        ('https://www.themoviedb.org/movie/438631-dune', ItemType.movie, TitleDb.tmdb, 438631),
+        ('https://www.themoviedb.org/tv/70523-dark/season/1?language=de-DE', ItemType.show, TitleDb.tmdb, 70523),
+        ('https://www.tvmaze.com/shows/17861/dark', ItemType.show, TitleDb.tvmaze, 17861),
+        ('https://www.wikidata.org/wiki/Q60834962', ItemType.movie, TitleDb.wikidata, 60834962),
+      ]) {
+        final list = await reader.read(link);
+        final one = list.items.single;
+        expect((one.type, one.mbid, one.title), (type, db.idFor(number), ''), reason: link);
+        expect((list.source, LinkReader.nameOf(link), list.isPlaylist), (db.label, db.label, false));
+      }
+      for (final link in const [
+        'https://www.imdb.com/name/nm0898288/',
+        'https://www.imdb.com.example.org/title/tt1160419/',
+        'https://example.org/www.imdb.com/title/tt1160419/',
+        'https://www.themoviedb.org/person/137427',
+      ]) {
+        expect(TitleDb.ofPage(link), isNull, reason: link);
+      }
+    });
+
     test('Last.fm names with a percent sign, or escaped twice', () async {
       final reader = answering(const {});
       final odd = await reader.read('https://www.last.fm/music/Crystal+Waters/_/100%25+Pure+Love');
@@ -435,6 +462,43 @@ void main() {
       );
     });
 
+    test('IMDb, and the movies in a table from Melora', () {
+      final imdb = read(
+        'ratings.csv',
+        'Const,Your Rating,Date Rated,Title,Original Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,'
+            'Num Votes,Release Date,Directors\n'
+            'tt1160419,8,2022-01-01,Dune: Part One,Dune: Part One,https://www.imdb.com/title/tt1160419/,Movie,8.0,155,'
+            '2021,"Action, Drama",900000,2021-09-03,Denis Villeneuve\n'
+            'tt7366338,10,2022-01-01,Chernobyl,Chernobyl,https://www.imdb.com/title/tt7366338/,TV Mini Series,9.3,330,'
+            '2019,Drama,900000,2019-05-06,Johan Renck\n'
+            'tt0000012,5,2022-01-01,A Trip,A Trip,https://www.imdb.com/title/tt0000012/,Short,7.4,1,1896,Short,9,'
+            '1896-01-25,\n',
+      ).single.items;
+      expect(
+        [for (final one in imdb) (one.type, one.title, one.date, one.credit, one.mbid)],
+        [
+          (ItemType.movie, 'Dune: Part One', '2021-09-03', 'Denis Villeneuve', TitleDb.imdb.idFor(1160419)),
+          (ItemType.show, 'Chernobyl', '2019-05-06', 'Johan Renck', TitleDb.imdb.idFor(7366338)),
+          (ItemType.movie, 'A Trip', '1896-01-25', '', TitleDb.imdb.idFor(12)),
+        ],
+      );
+      final own = read(
+        'Weekend.csv',
+        '\ufeffType,Title,Artist,Album,Year,Length,Rating,Tags,Genres,Notes,Added,Page,Want to watch,Watched on\r\n'
+            'Song,Yellow,Coldplay,Parachutes,2000,4:26,,,,,2026-12-31,https://musicbrainz.org/recording/x,,\r\n'
+            'TV show,Dark,Netflix,,2017,56:00,,,,,2026-12-31,https://www.tvmaze.com/shows/17861,Yes,\r\n'
+            'Movie,Our holidays,,,2019,1:30:00,,,,,2026-12-31,,,2026-12-31\r\n',
+      ).single.items;
+      expect(
+        [for (final one in own) (one.type, one.asEntity().fullName, one.mbid, one.url)],
+        [
+          (ItemType.song, 'Coldplay - Yellow', null, null),
+          (ItemType.show, 'Dark (2017)', TitleDb.tvmaze.idFor(17861), null),
+          (ItemType.movie, 'Our holidays (2019)', null, null),
+        ],
+      );
+    });
+
     test('iTunes, as text in UTF-16', () {
       const text = 'Name\tArtist\tComposer\tAlbum\tTime\nJóga\tBjörk\t\tHomogenic\t305\n';
       final utf16 = Uint8List.fromList([
@@ -504,7 +568,7 @@ void main() {
           ],
         }),
       );
-      expect([for (final l in library) l.items.single.type], ItemType.values);
+      expect([for (final l in library) l.items.single.type], ItemType.music);
       final plays = read(
         'StreamingHistory_music_0.json',
         jsonEncode([
@@ -552,6 +616,30 @@ void main() {
       );
       expect([for (final one in lines.items) one.title], ['Yellow', '', 'Jazz']);
       expect(lines.items[1].url, 'https://open.spotify.com/track/1lhLZGDYPwXeOjfpxMWtQZ');
+    });
+
+    test('lines with movies, where only brackets make a year of a number', () {
+      final lines = FileReader().fromLines(
+        '1. Dune (2021)\n2. Blade Runner 2049\n1917 (2019)\n3 Idiots\n12 Angry Men (1957)\n'
+        '2001: A Space Odyssey\nMission: Impossible - Fallout\n',
+        type: ItemType.movie,
+      );
+      expect(
+        [for (final one in lines.items) (one.title, one.date, one.credit)],
+        const [
+          ('Dune', '2021', ''),
+          ('Blade Runner 2049', null, ''),
+          ('1917', '2019', ''),
+          ('3 Idiots', null, ''),
+          ('12 Angry Men', '1957', ''),
+          ('2001: A Space Odyssey', null, ''),
+          ('Mission: Impossible - Fallout', null, ''),
+        ],
+      );
+      // Saved by hand, movies of the same name are still two.
+      final both = FileReader().fromLines('Dune (1984)\nDune (2021)', type: ItemType.movie).items;
+      expect({for (final one in both) one.asEntity().key}, hasLength(2));
+      expect(both.first.asEntity().fullName, 'Dune (1984)');
     });
 
     test('a zip with everything in it', () {
@@ -680,6 +768,101 @@ void main() {
     expect(again.save(library).keys, keys);
     expect(library.length, 3);
     expect(asked.where((q) => q.contains('Yellow')), isEmpty, reason: 'known by its link, so never searched for');
+  });
+
+  test('an import of movies and shows', () async {
+    final db = MeloraDatabase.memory(), library = Library(RecordStore(db));
+    const dark = {
+      'id': 17861,
+      'name': 'Dark',
+      'premiered': '2017-12-01',
+      'externals': {'imdb': 'tt5753856'},
+    };
+    Map<String, Object?> film(int place, String title, String item) => {
+      'index': place,
+      'title': title,
+      'pageprops': {'wikibase_item': item},
+    };
+    final catalog = Catalog(
+      ApiClient(
+        db,
+        retryDelay: const Duration(milliseconds: 1),
+        client: MockClient((request) async {
+          final asked = request.url.queryParameters;
+          if (asked['srsearch']?.contains('tt8888888') ?? false) return http.Response('', 500);
+          final Object? answer = switch ((request.url.host, request.url.path)) {
+            ('api.tvmaze.com', '/lookup/shows') when asked['imdb'] == 'tt5753856' => dark,
+            ('api.tvmaze.com', '/shows/17861') => dark,
+            ('api.tvmaze.com', '/search/shows') => [
+              if (asked['q'] == 'Dark') {'score': 1, 'show': dark},
+            ],
+            ('en.wikipedia.org', _) => {
+              'query': {
+                'pages': [
+                  if (asked['gsrsearch']!.endsWith(' Dune')) ...[
+                    film(1, 'Dune (1984 film)', 'Q114819'),
+                    film(2, 'Dune: Part Two', 'Q109228991'),
+                    film(3, 'Dune (2021 film)', 'Q60834962'),
+                  ],
+                ],
+              },
+            },
+            ('www.wikidata.org', _) => const <String, Object?>{},
+            _ => null,
+          };
+          return http.Response(answer == null ? '' : jsonEncode(answer), answer == null ? 404 : 200);
+        }),
+      ),
+    );
+    final files = FileReader();
+    final job = ImportJob(
+      [
+        files.fromLines(
+          'Dune (2021)\nhttps://www.imdb.com/title/tt5753856/\nhttps://www.imdb.com/title/tt9999999/\nNobody Knows It\n',
+          type: ItemType.movie,
+        ),
+        files.fromLines('Dark 2017', type: ItemType.show),
+        // Out of a shared code, where only the ids are.
+        DescribedList([
+          Described(type: ItemType.movie, title: '', mbid: TitleDb.imdb.idFor(9999999)),
+          const Described(title: '', mbid: 'b1a9c0e9-d987-4042-ae91-78d6a3267d69'),
+          Described(type: ItemType.movie, title: '', mbid: TitleDb.imdb.idFor(8888888)),
+          const Described(type: ItemType.movie, title: 'Our holidays'),
+        ]),
+      ],
+      matcher: MusicMatcher(catalog),
+      links: LinkReader(client: MockClient((_) async => http.Response('', 404))),
+    );
+    await job.run();
+    expect(
+      [for (final row in job.rows) (row.entity?.fullName, row.certainty, row.include)],
+      const [
+        ('Dune (2021)', Certainty.sure, true),
+        // The link was of a show, which nobody could know before.
+        ('Dark (2017)', Certainty.sure, true),
+        (null, Certainty.asWritten, false),
+        ('Nobody Knows It', Certainty.asWritten, false),
+        ('Dark (2017)', Certainty.sure, true),
+        (null, Certainty.asWritten, false),
+        (null, Certainty.asWritten, false),
+        (null, Certainty.asWritten, false),
+        ('Our holidays', Certainty.asWritten, true),
+      ],
+    );
+    expect(
+      [for (final row in job.rows) row.problem],
+      [
+        ...[null, null, TitleCatalog.unknown.message, null, null],
+        ...[TitleCatalog.unknown.message, contains('no longer'), startsWith('Wikipedia had a problem'), null],
+      ],
+    );
+    expect(job.save(library).keys, [
+      'movie:${TitleDb.wikidata.idFor(60834962)}',
+      'tv:${TitleDb.imdb.idFor(5753856)}',
+      job.rows.last.entity!.key,
+    ]);
+    catalog.close();
+    db.close();
   });
 }
 

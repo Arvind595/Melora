@@ -75,6 +75,10 @@ void drawScreens(String device, {int part = 0, int of = 1}) {
       s.shell.go(Section.library);
       await s.wait(2500);
     }, settings: (s) => s.copyWith(libraryView: LibraryView.shelf));
+    shot('library-movies', (s) async {
+      s.shell.openLibrary(const LibraryFilter(type: ItemType.movie));
+      await s.wait(2500);
+    });
     shot('sets', (s) async {
       s.shell.go(Section.sets);
       await s.wait(1500);
@@ -97,6 +101,12 @@ void drawScreens(String device, {int part = 0, int of = 1}) {
       s.shell.openEntity(s.app.library.items.firstWhere((i) => i.title == 'Queen').entity);
       await s.wait(9000);
     });
+    for (final type in [ItemType.movie, ItemType.show]) {
+      shot(type.id, (s) async {
+        s.shell.openEntity(s.app.library.items.firstWhere((i) => i.type == type).entity);
+        await s.wait(5000);
+      });
+    }
     shot('search', (s) async {
       s.shell.searchFor('radiohead');
       await s.wait(7000);

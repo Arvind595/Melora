@@ -41,9 +41,10 @@ class Library extends ChangeNotifier {
   List<LibraryItem>? _recent;
   List<MusicSet>? _setList;
   List<({String tag, int count})>? _tags;
-  Map<String, String>? _haystacks;
+  Map<String, String>? _haystacks, _titles;
 
   static const _itemPrefix = 'item/', _setPrefix = 'set/', _tagField = 'tag:', _memberField = 'has:';
+  static const _seenField = 'seen:';
 
   static String _itemId(String key) => '$_itemPrefix$key';
   static String _setId(String id) => '$_setPrefix$id';
@@ -107,16 +108,24 @@ class Library extends ChangeNotifier {
   }
 
   /// The saved item a catalog entity corresponds to. A search result can stand
-  /// for several recordings of one song, any of which may be the saved one.
+  /// for several recordings of one song, any of which may be the saved one. And
+  /// a movie has a different id in every database, but a link to each.
   LibraryItem? savedVersionOf(MusicEntity entity) {
     final direct = _items[entity.key];
-    if (direct != null || entity is! Song) return direct;
-    for (final id in entity.versionIds) {
-      final other = _items['${ItemType.song.id}:$id'];
-      if (other != null) return other;
-    }
-    return null;
+    if (direct != null) return direct;
+    final others = switch (entity) {
+      Song(:final versionIds) => versionIds.map((id) => '${ItemType.song.id}:$id'),
+      ScreenTitle(:final links) => links.values.map((link) => _titlesByLink[link]),
+      _ => const <String>[],
+    };
+    return others.map((key) => _items[key]).nonNulls.firstOrNull;
   }
+
+  Map<String, String> get _titlesByLink => _titles ??= {
+    for (final item in _items.values)
+      if (item.entity is ScreenTitle)
+        for (final link in item.entity.links.values) link: item.key,
+  };
 
   /// Normalised text of an item for filtering, built once per change.
   String searchText(LibraryItem item) => (_haystacks ??= {}).putIfAbsent(item.key, () {
@@ -127,6 +136,8 @@ class Library extends ChangeNotifier {
         entity.credit,
         if (entity is Song) entity.album ?? '',
         if (entity is Artist) entity.sortName ?? '',
+        // The title in its own language.
+        if (entity is ScreenTitle) entity.disambiguation ?? '',
         ...item.tags,
         ...entity.genres,
         item.notes,
@@ -163,6 +174,7 @@ class Library extends ChangeNotifier {
     String notes = '',
     int? addedAt,
     bool enriched = false,
+    Watch watch = const Watch(),
   }) {
     final id = _itemId(entity.key);
     final existing = _readItem(entity.key, w.read(id));
@@ -174,6 +186,7 @@ class Library extends ChangeNotifier {
         if (notes.isNotEmpty) 'notes': notes,
         if (customLinks.isNotEmpty) 'links': [for (final l in customLinks) l.toJson()],
         if (enriched) 'enriched': true,
+        ..._watchFields(watch),
       });
     } else {
       w.set(id, 'entity', existing.entity.enrichedBy(entity).toJson());
@@ -193,6 +206,20 @@ class Library extends ChangeNotifier {
         if (isWebUrl(link.url)) link.toJson(),
     ],
   });
+
+  /// Changes what the user has seen of a movie or a show, or wants to see.
+  void setWatch(String key, Watch watch) {
+    if (_items[key] case final item?) _edit(key, _watchFields(watch, instead: item.watch));
+  }
+
+  /// What has to be written to get from [instead] to [watch]. Every episode has
+  /// a field of its own, so that ticks from two devices add up.
+  static Map<String, Object?> _watchFields(Watch watch, {Watch instead = const Watch()}) => {
+    if (watch.wanted != instead.wanted) 'want': watch.wanted,
+    if (watch.on != instead.on) 'watched': watch.on,
+    for (final id in {...instead.episodes.keys, ...watch.episodes.keys})
+      if (watch.episodes[id] != instead.episodes[id]) '$_seenField$id': watch.episodes[id],
+  };
 
   void _edit(String key, Map<String, Object?> fields) {
     if (!contains(key)) return;
@@ -283,6 +310,7 @@ class Library extends ChangeNotifier {
         customLinks: item.customLinks,
         addedAt: item.addedAt,
         enriched: item.enriched,
+        watch: item.watch,
       );
     }
     for (final place in removal.places) {
@@ -500,6 +528,7 @@ class Library extends ChangeNotifier {
             customLinks: item.customLinks,
             addedAt: item.addedAt,
             enriched: item.enriched,
+            watch: item.watch,
           );
           added++;
           continue;
@@ -513,6 +542,12 @@ class Library extends ChangeNotifier {
           if (replace || item.notes.isNotEmpty) w.set(id, 'notes', item.notes);
           if (replace || item.customLinks.isNotEmpty) {
             w.set(id, 'links', [for (final l in item.customLinks) l.toJson()]);
+          }
+          if (replace || !item.watch.isEmpty) {
+            final Watch(:wanted, :on, :episodes) = item.watch;
+            final had = current.watch;
+            final both = Watch(wanted: wanted, on: on ?? had.on, episodes: {...had.episodes, ...episodes});
+            w.setAll(id, _watchFields(replace ? item.watch : both, instead: had));
           }
         }
         for (final tag in item.tags) {
@@ -705,6 +740,7 @@ class Library extends ChangeNotifier {
     _setList = null;
     _tags = null;
     _haystacks = null;
+    _titles = null;
   }
 
   static LibraryItem? _readItem(String key, LwwRecord? record) {
@@ -715,11 +751,15 @@ class Library extends ChangeNotifier {
     if (record == null || added == null || entity == null || entity.key != key) return null;
     var latest = '';
     final tags = <String>[];
+    final episodes = <String, bool>{};
     record.fields.forEach((name, register) {
       if (name != 'entity' && name != 'enriched' && register.stamp.compareTo(latest) > 0) {
         latest = register.stamp;
       }
       if (name.startsWith(_tagField) && register.value == true) tags.add(name.substring(_tagField.length));
+      if (name.startsWith(_seenField)) {
+        if (register.value case final bool seen) episodes[name.substring(_seenField.length)] = seen;
+      }
     });
     return LibraryItem(
       entity: entity,
@@ -729,7 +769,8 @@ class Library extends ChangeNotifier {
       rating: (asInt(record['rating']) ?? 0).clamp(0, 5),
       notes: asString(record['notes']) ?? '',
       customLinks: CustomLink.listFrom(record['links']),
-      enriched: record['enriched'] == true,
+      enriched: record['enriched'] == true && !entity.isStale(DateTime.now()),
+      watch: Watch(wanted: record['want'] == true, on: isoDay(record['watched']), episodes: episodes),
     );
   }
 

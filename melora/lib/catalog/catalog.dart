@@ -4,6 +4,7 @@ import 'api_client.dart';
 import 'mb_mapping.dart';
 import 'mb_query.dart';
 import 'request_queue.dart';
+import 'titles.dart';
 
 class SearchPage<T extends MusicEntity> {
   const SearchPage(this.items, {required this.total, required this.query, this.nextOffset});
@@ -81,15 +82,18 @@ class MatchCandidate {
 }
 
 /// Everything Melora looks up: MusicBrainz for the catalog, ListenBrainz for
-/// what is popular, Wikipedia for a few words and a photo.
+/// what is popular, Wikipedia for a few words and a photo, and [titles] for
+/// movies and shows.
 class Catalog {
   Catalog(this._api);
 
   final ApiClient _api;
 
+  late final titles = TitleCatalog(_api, this);
+
   final musicBrainz = RequestQueue(const Duration(milliseconds: 1100));
   final _listenBrainz = RequestQueue(const Duration(milliseconds: 400));
-  final _wikipedia = RequestQueue(const Duration(milliseconds: 250));
+  final _wikipedia = RequestQueue(const Duration(milliseconds: 250), source: 'Wikipedia');
 
   static const _searchFor = Duration(hours: 6), _lookupFor = Duration(days: 3), _browseFor = Duration(days: 1);
 
@@ -116,6 +120,7 @@ class Catalog {
     SearchQuery? query,
     CancelToken? cancel,
   }) async {
+    if (!type.isMusic) return titles.search(type, input, offset: offset, query: query, cancel: cancel);
     var used = query ?? buildSearchQuery(type, input);
     Future<Json> run(SearchQuery q) => _mb(
       type.id,
@@ -142,10 +147,12 @@ class Catalog {
     ItemType.artist: 'artists',
   };
 
+  /// Out of what MusicBrainz sends, which is only music.
   static MusicEntity? entityFrom(ItemType type, Json row) => switch (type) {
     ItemType.song => songFrom(row),
     ItemType.album => albumFrom(row),
     ItemType.artist => artistFrom(row),
+    ItemType.movie || ItemType.show => null,
   };
 
   /// Search results as MusicBrainz sends them, for telling candidates apart.
@@ -199,7 +206,9 @@ class Catalog {
       ItemType.song => 'rid',
       ItemType.album => 'rgid',
       ItemType.artist => 'arid',
+      ItemType.movie || ItemType.show => null,
     };
+    if (field == null) return titles.byIds(type, ids, cancel: cancel);
     final found = await rows(type, '$field:(${ids.join(' OR ')})', limit: 100, cancel: cancel);
     return {for (final row in found) asString(row['id']) ?? '': ?entityFrom(type, row)};
   }
@@ -380,9 +389,20 @@ class Catalog {
   /// A short introduction, found through the links on MusicBrainz.
   Future<WikiSummary?> wiki(Object? relations, String language, {CancelToken? cancel, int priority = 0}) async {
     final target = await _article(maps(relations), language, cancel, priority);
-    if (target == null) return null;
-    final data = await _wiki(
-      '${target.language}.wikipedia.org',
+    return target == null ? null : introduction(target.language, target.title, cancel: cancel, priority: priority);
+  }
+
+  /// How the article called [title] begins. With [anyImage] its picture may also
+  /// be one that isn't free, which is what posters are.
+  Future<WikiSummary?> introduction(
+    String language,
+    String title, {
+    bool anyImage = false,
+    CancelToken? cancel,
+    int priority = 0,
+  }) async {
+    final data = await wikiApi(
+      '$language.wikipedia.org',
       {
         'action': 'query',
         'prop': 'extracts|pageimages|info',
@@ -390,21 +410,20 @@ class Catalog {
         'explaintext': '1',
         'piprop': 'thumbnail',
         'pithumbsize': '600',
+        if (anyImage) 'pilicense': 'any',
         'inprop': 'url',
         'redirects': '1',
-        'titles': target.title,
+        'titles': title,
       },
-      cancel,
-      priority,
+      cancel: cancel,
+      priority: priority,
     );
     final page = maps(asMap(data['query'])?['pages']).firstOrNull;
     if (page == null || page['missing'] == true) return null;
     final image = asString(asMap(page['thumbnail'])?['source']);
     return WikiSummary(
       extract: trimExtract(asString(page['extract']) ?? ''),
-      url:
-          asString(page['fullurl']) ??
-          Uri.https('${target.language}.wikipedia.org', '/wiki/${target.title}').toString(),
+      url: asString(page['fullurl']) ?? Uri.https('$language.wikipedia.org', '/wiki/$title').toString(),
       image: image != null && isWebUrl(image) ? image : null,
     );
   }
@@ -422,7 +441,7 @@ class Catalog {
 
     final id = RegExp(r'Q\d+').firstMatch(address('wikidata') ?? '')?[0];
     if (id != null) {
-      final data = await _wiki(
+      final data = await wikiApi(
         'www.wikidata.org',
         {
           'action': 'wbgetentities',
@@ -430,8 +449,8 @@ class Catalog {
           'props': 'sitelinks',
           'sitefilter': language == 'en' ? 'enwiki' : '${language}wiki|enwiki',
         },
-        cancel,
-        priority,
+        cancel: cancel,
+        priority: priority,
       );
       final sites = asMap(asMap(asMap(data['entities'])?[id])?['sitelinks']);
       for (final code in {language, 'en'}) {
@@ -444,16 +463,25 @@ class Catalog {
     return (language: direct.host.split('.').first, title: direct.pathSegments.skip(1).join('/').replaceAll('_', ' '));
   }
 
-  Future<Json> _wiki(String host, Map<String, String> params, CancelToken? cancel, int priority) async {
+  /// Asks Wikipedia in one of its languages, or Wikidata.
+  Future<Json> wikiApi(
+    String host,
+    Map<String, String> params, {
+    CancelToken? cancel,
+    int priority = 0,
+    int retries = 1,
+    Object? Function(Object? answer)? pick,
+  }) async {
     final uri = Uri.https(host, '/w/api.php', {'format': 'json', 'formatversion': '2', ...params});
     return asMap(
           await _api.getCached(
             _wikipedia,
             uri,
             keepFor: const Duration(days: 7),
-            retries: 1,
+            retries: retries,
             cancel: cancel,
             priority: priority,
+            pick: pick,
           ),
         ) ??
         const {};
@@ -475,21 +503,27 @@ class Catalog {
         } on CatalogException {
           return details.artist;
         }
+      case ScreenTitle():
+        return titles.enrich(entity, wikiLanguage, cancel: cancel);
     }
   }
 
   void close() {
+    titles.close();
     musicBrainz.close();
     _listenBrainz.close();
     _wikipedia.close();
   }
 }
 
+/// A full stop that isn't the one of "Warner Bros." or "S. S. Rajamouli".
+final _sentenceEnd = RegExp(r'(?<!\b(?:[A-Z]|Bros|Dr|Jr|Mr|Mrs|Ms|No|Sr|St|vs))\. ');
+
 /// Whole sentences adding up to at most [max] characters.
 String trimExtract(String text, {int max = 700}) {
   final clean = text.replaceAll(RegExp(r'\s+'), ' ').trim();
   if (clean.length <= max) return clean;
   final cut = clean.substring(0, max);
-  final end = cut.lastIndexOf('. ');
+  final end = cut.lastIndexOf(_sentenceEnd);
   return end > max / 2 ? cut.substring(0, end + 1) : '${cut.trimRight()}…';
 }

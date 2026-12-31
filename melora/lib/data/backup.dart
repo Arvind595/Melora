@@ -78,6 +78,7 @@ class Backup {
       notes: asString(json['notes']) ?? '',
       customLinks: links,
       enriched: json['enrichedAt'] is num,
+      watch: Watch.fromJson(json),
     );
   }
 
@@ -126,6 +127,7 @@ class Backup {
     'tags': item.tags,
     'rating': item.rating,
     'notes': item.notes,
+    ...item.watch.toJson(),
     'customLinks': [for (final link in item.customLinks) link.toJson()],
     'addedAt': item.addedAt,
     'updatedAt': item.updatedAt,

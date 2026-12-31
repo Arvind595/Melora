@@ -139,7 +139,7 @@ class _MiniWindowState extends State<MiniWindow> with SingleTickerProviderStateM
   void _another() {
     final pool = [
       for (final item in context.app.library.items)
-        if (item.type != ItemType.artist && item.key != _key) item.key,
+        if (SleeveWithDisc.hasDisc(item.type) && item.key != _key) item.key,
     ];
     if (pool.isNotEmpty) setState(() => _key = pool[_random.nextInt(pool.length)]);
     _open.forward(from: 0);
@@ -345,14 +345,16 @@ class _MiniWindowState extends State<MiniWindow> with SingleTickerProviderStateM
                   width: 126 * 1.34,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: SizedBox(
-                      width: 126,
-                      child: SleeveWithDisc(
-                        key: ValueKey(item.key),
-                        entity: entity,
-                        open: CurvedAnimation(parent: _open, curve: MeloraCurves.enter),
-                        reach: 0.34,
-                        shadow: true,
+                    child: SizedBox.square(
+                      dimension: 126,
+                      child: Center(
+                        child: SleeveWithDisc(
+                          key: ValueKey(item.key),
+                          entity: entity,
+                          open: CurvedAnimation(parent: _open, curve: MeloraCurves.enter),
+                          reach: 0.34,
+                          shadow: true,
+                        ),
                       ),
                     ),
                   ),
@@ -382,7 +384,7 @@ class _MiniWindowState extends State<MiniWindow> with SingleTickerProviderStateM
                       children: [
                         Flexible(
                           child: MeloraButton(
-                            'Play',
+                            entity.type.isMusic ? 'Play' : 'Watch',
                             icon: LucideIcons.play,
                             small: true,
                             kind: ButtonKind.primary,
@@ -579,10 +581,10 @@ class _Nothing extends StatelessWidget {
       spacing: 14,
       children: [
         Text(
-          'Save some music, and one of your records shows up here.',
+          'Save something, and one of your records shows up here.',
           style: MeloraText.body.copyWith(color: context.colors.ink2),
         ),
-        MeloraButton('Search music', icon: LucideIcons.search, small: true, onPressed: context.shell.focusSearch),
+        MeloraButton('Search', icon: LucideIcons.search, small: true, onPressed: context.shell.focusSearch),
       ],
     ),
   );

@@ -12,6 +12,7 @@ import 'controls.dart';
 import 'cover.dart';
 import 'heart.dart';
 import 'menu.dart';
+import 'watch.dart';
 
 /// Lets a list or grid be picked from instead of opened.
 class ItemSelection {
@@ -29,10 +30,14 @@ class EntityCard extends StatefulWidget {
     this.onLongPress,
     this.onTap,
     this.menuExtra = const [],
+    this.tall = false,
     super.key,
   });
 
   final MusicEntity entity;
+
+  /// Whether it is in a grid with room for posters.
+  final bool tall;
 
   /// Names the grid it is in. One item can be on a page several times, and each
   /// needs its own hero tag.
@@ -76,6 +81,38 @@ class _EntityCardState extends State<EntityCard> with SingleTickerProviderStateM
       selection == null ? context.shell.openEntity(entity, heroTag: tag) : selection.onToggle();
     }
 
+    Widget art(PressStates states) {
+      final art = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          AnimatedScale(
+            scale: selection?.selected ?? false ? 0.9 : 1,
+            duration: context.motion(240),
+            curve: MeloraCurves.emphasized,
+            child: SleeveWithDisc(entity: entity, open: _open, reach: 0.17, heroTag: tag),
+          ),
+          if (selection != null)
+            Positioned(left: 8, top: 8, child: SelectionMark(selection.selected))
+          else ...[
+            if (entity is ScreenTitle) Positioned(left: 6, top: 6, child: WatchMarks(entity, onImage: true)),
+            Positioned(
+              right: round ? 2 : 6,
+              bottom: round ? 2 : 6,
+              child: _CardSave(entity: entity, visible: touch || states.hovered || states.focused),
+            ),
+          ],
+        ],
+      );
+      if (entity.type.isMusic || widget.tall) return art;
+      // Among square covers a poster stands in the middle of a square.
+      return AspectRatio(
+        aspectRatio: 1,
+        child: Center(
+          child: AspectRatio(aspectRatio: Cover.ratioOf(entity.type), child: art),
+        ),
+      );
+    }
+
     return DragItem(
       entity: entity,
       enabled: selection == null,
@@ -92,25 +129,7 @@ class _EntityCardState extends State<EntityCard> with SingleTickerProviderStateM
           builder: (context, states) => Column(
             crossAxisAlignment: round ? CrossAxisAlignment.center : CrossAxisAlignment.start,
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  AnimatedScale(
-                    scale: selection?.selected ?? false ? 0.9 : 1,
-                    duration: context.motion(240),
-                    curve: MeloraCurves.emphasized,
-                    child: SleeveWithDisc(entity: entity, open: _open, reach: 0.17, heroTag: tag),
-                  ),
-                  if (selection != null)
-                    Positioned(left: 8, top: 8, child: SelectionMark(selection.selected))
-                  else
-                    Positioned(
-                      right: round ? 2 : 6,
-                      bottom: round ? 2 : 6,
-                      child: _CardSave(entity: entity, visible: touch || states.hovered || states.focused),
-                    ),
-                ],
-              ),
+              art(states),
               const SizedBox(height: 10),
               Text(
                 entity.title,
@@ -137,8 +156,12 @@ class _EntityCardState extends State<EntityCard> with SingleTickerProviderStateM
     _ => [entity.credit, if (entity.year case final year?) '$year'].where((s) => s.isNotEmpty).join(', '),
   };
 
-  static double heightFor(BuildContext context, double width) =>
-      width + 10 + MediaQuery.textScalerOf(context).scale(20) + 2 + MediaQuery.textScalerOf(context).scale(19);
+  static double heightFor(BuildContext context, double width, {bool tall = false}) =>
+      (tall ? width / Cover.ratioOf(ItemType.movie) : width) +
+      10 +
+      MediaQuery.textScalerOf(context).scale(20) +
+      2 +
+      MediaQuery.textScalerOf(context).scale(19);
 }
 
 /// On a card, the heart is there when saved, and otherwise when it can be used.
@@ -192,24 +215,27 @@ class SelectionMark extends StatelessWidget {
 
 /// A grid of cards that fits as many columns as there is room for.
 class CardGrid extends StatelessWidget {
-  const CardGrid({required this.count, required this.builder, super.key});
+  const CardGrid({required this.count, required this.builder, this.tall = false, super.key});
   final int count;
   final Widget Function(BuildContext context, int index) builder;
+
+  /// Makes room for posters. For a grid without square covers.
+  final bool tall;
 
   static const _gap = 18.0, rowGap = 24.0;
 
   /// Columns and the height of a row for a grid [width] wide.
-  static ({int columns, double height}) layout(BuildContext context, double width) {
+  static ({int columns, double height}) layout(BuildContext context, double width, {bool tall = false}) {
     final target = width < 560 ? 158.0 : 172.0;
     final columns = (width / (target + _gap)).ceil().clamp(2, 12);
     final tile = (width - _gap * (columns - 1)) / columns;
-    return (columns: columns, height: _EntityCardState.heightFor(context, tile));
+    return (columns: columns, height: _EntityCardState.heightFor(context, tile, tall: tall));
   }
 
   @override
   Widget build(BuildContext context) => SliverLayoutBuilder(
     builder: (context, constraints) {
-      final (:columns, :height) = layout(context, constraints.crossAxisExtent);
+      final (:columns, :height) = layout(context, constraints.crossAxisExtent, tall: tall);
       return SliverGrid(
         delegate: SliverChildBuilderDelegate(builder, childCount: count),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -305,11 +331,17 @@ class EntityRow extends StatelessWidget {
     final tag = '$place/${entity.key}';
     final compact = context.isCompact;
     final versions = entity is Song ? entity.versionIds.length : 0;
-    final length = entity is Song ? formatDuration(entity.lengthMs) : '';
+    final length = switch (entity) {
+      Song(:final lengthMs) => formatDuration(lengthMs),
+      ScreenTitle(:final minutes?) => '$minutes min',
+      _ => '',
+    };
     final subtitle = switch (entity) {
       Artist() => describe(entity),
       Album() => [entity.credit, entity.kind].where((s) => s.isNotEmpty).join(', '),
       Song() => entity.credit,
+      // Phones have no column for the year, which tells remakes apart.
+      ScreenTitle() => compact ? describe(entity) : entity.credit,
     };
     void menu([Offset? at]) => context.showItemMenu(entity, at: at, extra: menuExtra);
 
@@ -364,36 +396,43 @@ class EntityRow extends StatelessWidget {
               SizedBox(width: number == null ? 14 : 8),
               Expanded(
                 flex: 5,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Text.rich(
-                      TextSpan(
-                        text: entity.title,
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (entity.disambiguation case final note? when entity is! Artist)
+                          Text.rich(
                             TextSpan(
-                              text: '  $note',
-                              style: MeloraText.meta.copyWith(color: c.ink3),
+                              text: entity.title,
+                              children: [
+                                if (entity.disambiguation case final note? when entity is! Artist)
+                                  TextSpan(
+                                    text: '  $note',
+                                    style: MeloraText.meta.copyWith(color: c.ink3),
+                                  ),
+                              ],
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: MeloraText.title.copyWith(color: c.ink),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            [
+                              subtitle,
+                              if (versions > 1) '$versions versions',
+                              if (compact && entity is Song) length,
+                            ].where((s) => s.isNotEmpty).join(', '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: MeloraText.meta.copyWith(color: c.ink3),
+                          ),
                         ],
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: MeloraText.title.copyWith(color: c.ink),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      [
-                        subtitle,
-                        if (versions > 1) '$versions versions',
-                        if (compact && length.isNotEmpty) length,
-                      ].where((s) => s.isNotEmpty).join(', '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: MeloraText.meta.copyWith(color: c.ink3),
-                    ),
+                    if (entity is ScreenTitle) WatchMarks(entity),
                   ],
                 ),
               ),
@@ -438,7 +477,7 @@ class EntityRow extends StatelessWidget {
                 if (!compact)
                   MeloraIconButton(
                     LucideIcons.play,
-                    tooltip: 'Open in your player',
+                    tooltip: entity.type.isMusic ? 'Open in your player' : 'Where to watch',
                     onPressed: () => context.openIn(entity),
                   ),
                 Builder(

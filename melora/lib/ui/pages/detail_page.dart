@@ -26,6 +26,7 @@ import '../widgets/heart.dart';
 import '../widgets/page.dart';
 import '../widgets/service_badge.dart';
 import '../widgets/states.dart';
+import '../widgets/watch.dart';
 import 'record_crate.dart' show PlayButton;
 
 /// Something being fetched: not there yet, there, or failed.
@@ -66,7 +67,7 @@ mixin Fetching<W extends StatefulWidget> on State<W> {
   }
 }
 
-/// The opening shared by song, album and artist pages, with the page's own
+/// The opening shared by the pages of all kinds of items, with the page's own
 /// sections below it.
 class DetailPage extends StatefulWidget {
   const DetailPage({
@@ -196,19 +197,24 @@ class _DetailPageState extends State<DetailPage> with TickerProviderStateMixin {
     ),
   );
 
-  Widget _art(double side, Color tint) => SizedBox.square(
-    dimension: side,
-    child: SleeveWithDisc(
-      entity: widget.entity,
-      open: _shown,
-      turn: _turn,
-      heroTag: widget.heroTag,
-      tint: tint,
-      shadow: true,
-    ),
-  );
+  Widget _art(double side, Color tint) {
+    // A poster is taller and narrower than a sleeve, for about the same area.
+    final ratio = Cover.ratioOf(widget.entity.type), height = ratio == 1 ? side : side * 1.2;
+    return SizedBox(
+      width: height * ratio,
+      height: height,
+      child: SleeveWithDisc(
+        entity: widget.entity,
+        open: _shown,
+        turn: _turn,
+        heroTag: widget.heroTag,
+        tint: tint,
+        shadow: true,
+      ),
+    );
+  }
 
-  bool get _round => widget.entity.type == ItemType.artist;
+  bool get _hasDisc => SleeveWithDisc.hasDisc(widget.entity.type);
 
   Widget _tall(BuildContext context, double width, Color tint) {
     final side = math.min(width * 0.62, 270.0);
@@ -219,7 +225,7 @@ class _DetailPageState extends State<DetailPage> with TickerProviderStateMixin {
         AnimatedBuilder(
           animation: _shown,
           builder: (context, child) =>
-              Transform.translate(offset: Offset(_round ? 0 : -side * 0.2 * _shown.value, 0), child: child),
+              Transform.translate(offset: Offset(_hasDisc ? -side * 0.2 * _shown.value : 0, 0), child: child),
           child: _art(side, tint),
         ),
         const SizedBox(height: 28),
@@ -237,7 +243,7 @@ class _DetailPageState extends State<DetailPage> with TickerProviderStateMixin {
           _art(side, tint),
           AnimatedBuilder(
             animation: _shown,
-            builder: (context, _) => SizedBox(width: 40 + (_round ? 0 : side * 0.4 * _shown.settled)),
+            builder: (context, _) => SizedBox(width: 40 + (_hasDisc ? side * 0.4 * _shown.settled : 0)),
           ),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _words(context, centered: false)),
@@ -277,6 +283,16 @@ class _DetailPageState extends State<DetailPage> with TickerProviderStateMixin {
         ),
       ),
       const SizedBox(height: 12),
+      // What it is called where it comes from.
+      if (entity case ScreenTitle(disambiguation: final original?))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            original,
+            textAlign: align,
+            style: MeloraText.body.copyWith(fontSize: 16, color: c.ink2),
+          ),
+        ),
       if (widget.onArtist && entity.credit.isNotEmpty) ArtistLinks(entity, align: align),
       if (widget.facts.isNotEmpty)
         Padding(
@@ -295,22 +311,29 @@ class _DetailPageState extends State<DetailPage> with TickerProviderStateMixin {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           PlayButton(entity),
-          _HeaderSave(entity),
-          MeloraIconButton(
-            LucideIcons.qrCode,
-            tooltip: 'Share',
-            size: 46,
-            filled: true,
-            onPressed: () => shareEntity(context, entity),
-          ),
-          Builder(
-            builder: (context) => MeloraIconButton(
-              LucideIcons.ellipsis,
-              tooltip: 'More',
-              size: 46,
-              filled: true,
-              onPressed: () => context.showItemMenu(entity),
-            ),
+          // Together, so that a narrow phone doesn't leave one of them alone on a line.
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 10,
+            children: [
+              _HeaderSave(entity),
+              MeloraIconButton(
+                LucideIcons.qrCode,
+                tooltip: 'Share',
+                size: 46,
+                filled: true,
+                onPressed: () => shareEntity(context, entity),
+              ),
+              Builder(
+                builder: (context) => MeloraIconButton(
+                  LucideIcons.ellipsis,
+                  tooltip: 'More',
+                  size: 46,
+                  filled: true,
+                  onPressed: () => context.showItemMenu(entity),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -528,6 +551,10 @@ class YoursCard extends StatelessWidget {
       builder: (context, _) {
         final item = library.savedVersionOf(entity);
         final c = context.colors;
+        final marks = switch (entity) {
+          final ScreenTitle title => _Marks(title, item?.watch ?? const Watch()),
+          _ => null,
+        };
         return AnimatedSize(
           duration: context.motion(340),
           curve: MeloraCurves.emphasized,
@@ -539,8 +566,10 @@ class YoursCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 18,
                     children: [
+                      ?marks,
                       Text(
-                        'Save this ${entity.type.one.toLowerCase()} to rate it, tag it, write notes and file it in your sets.',
+                        '${marks == null ? 'Save' : 'Mark or save'} this ${entity.type.word} to rate it, tag it, '
+                        'write notes and file it in your sets.',
                         style: MeloraText.body.copyWith(color: c.ink2),
                       ),
                       SaveButton(entity, labelled: true),
@@ -554,6 +583,7 @@ class YoursCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 20,
                     children: [
+                      ?marks,
                       Transform.translate(
                         offset: const Offset(-4, 0),
                         child: Stars(
@@ -574,6 +604,74 @@ class YoursCard extends StatelessWidget {
                 ),
         );
       },
+    );
+  }
+}
+
+/// The marks of a movie or a show. They can be set before it is saved, which
+/// saves it.
+class _Marks extends StatelessWidget {
+  const _Marks(this.title, this.watch);
+  final ScreenTitle title;
+  final Watch watch;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final beside = box.maxWidth >= MediaQuery.textScalerOf(context).scale(290);
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final mark in WatchMark.values)
+            SizedBox(width: beside ? (box.maxWidth - 8) / 2 : box.maxWidth, child: _tile(context, mark)),
+        ],
+      );
+    },
+  );
+
+  Widget _tile(BuildContext context, WatchMark mark) {
+    final c = context.colors;
+    final on = mark.isOn(watch);
+    final day = mark == WatchMark.watched && on ? formatDate(watch.on) : null;
+    return Semantics(
+      checked: on,
+      child: Pressable(
+        onTap: () => context.setWatch(title, mark.flip),
+        isButton: false,
+        label: [mark.label, ?day].join(', '),
+        radius: 14,
+        builder: (context, states) => AnimatedContainer(
+          duration: context.motion(180),
+          constraints: const BoxConstraints(minHeight: 54),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: on ? c.accent.withValues(alpha: 0.2) : (states.hovered ? c.high : c.raised),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: on ? c.accent.withValues(alpha: 0.75) : Colors.transparent),
+          ),
+          child: Row(
+            children: [
+              Icon(mark.icon, size: 18, color: on ? c.accent : c.ink2),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(mark.label, style: MeloraText.label.copyWith(color: on ? c.ink : c.ink2)),
+                    if (day != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(day, style: MeloraText.meta.copyWith(fontSize: 12.5, color: c.ink2)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -681,7 +779,9 @@ class _NotesFieldState extends State<_NotesField> {
     maxLength: 5000,
     textCapitalization: TextCapitalization.sentences,
     decoration: InputDecoration(
-      hintText: 'Where you first heard it, the best version…',
+      hintText: widget.item.type.isMusic
+          ? 'Where you first heard it, the best version…'
+          : 'Who told you about it, the best scene…',
       counterText: '',
       suffixIcon: _justSaved
           ? Tooltip(
@@ -761,7 +861,10 @@ class _CustomLinksState extends State<_CustomLinks> {
           TextField(
             controller: _label,
             maxLength: 60,
-            decoration: const InputDecoration(hintText: 'Name, such as Live at Wembley (optional)', counterText: ''),
+            decoration: InputDecoration(
+              hintText: 'Name, such as ${widget.item.type.isMusic ? 'Live at Wembley' : 'Trailer'} (optional)',
+              counterText: '',
+            ),
             onSubmitted: (_) => _add(),
           ),
           Row(
@@ -788,8 +891,11 @@ class _CustomLinksState extends State<_CustomLinks> {
 }
 
 class WikiCard extends StatelessWidget {
-  const WikiCard(this.wiki, {super.key});
+  const WikiCard(this.wiki, {this.link = 'Read more on Wikipedia', super.key});
   final WikiSummary wiki;
+
+  /// Says where the text is from and leads there.
+  final String link;
 
   @override
   Widget build(BuildContext context) {
@@ -825,12 +931,7 @@ class WikiCard extends StatelessWidget {
               ),
             ],
           ),
-          MeloraButton(
-            'Read more on Wikipedia',
-            small: true,
-            icon: LucideIcons.externalLink,
-            onPressed: () => context.openWeb(wiki.url),
-          ),
+          MeloraButton(link, small: true, icon: LucideIcons.externalLink, onPressed: () => context.openWeb(wiki.url)),
         ],
       ),
     );
@@ -880,12 +981,8 @@ class FactsCard extends StatelessWidget {
             children: [
               for (final link in web.take(14))
                 MeloraChip(link.label, icon: LucideIcons.externalLink, onTap: () => context.openWeb(link.url)),
-              if (!entity.manual)
-                MeloraChip(
-                  'MusicBrainz',
-                  icon: LucideIcons.externalLink,
-                  onTap: () => context.openWeb(entity.musicBrainzUrl),
-                ),
+              if (entity.type.isMusic && !entity.manual)
+                MeloraChip('MusicBrainz', icon: LucideIcons.externalLink, onTap: () => context.openWeb(entity.pageUrl)),
             ],
           ),
         ],

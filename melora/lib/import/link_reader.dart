@@ -12,6 +12,7 @@ import '../core/text.dart';
 import '../core/titles.dart';
 import '../models/described.dart';
 import '../models/music.dart';
+import '../models/title_ids.dart';
 import '../players/services.dart';
 import 'web_page.dart';
 
@@ -121,10 +122,20 @@ class LinkReader {
 
   static String _nameOf(Uri uri) {
     final service = serviceIdForUrl('$uri');
-    return service == null ? uri.host.replaceFirst('www.', '') : builtInService(service)!.name;
+    if (service != null) return builtInService(service)!.name;
+    return TitleDb.ofPage('$uri')?.db.label ?? uri.host.replaceFirst('www.', '');
   }
 
-  Future<DescribedList> _read(Uri uri, CancelToken? cancel, _WordsAround around) {
+  Future<DescribedList> _read(Uri uri, CancelToken? cancel, _WordsAround around) async {
+    if (TitleDb.ofPage('$uri') case (:final db, :final number, :final type)?) {
+      // The number is enough. An IMDb link doesn't tell movies from shows, but
+      // what is found with it does.
+      return DescribedList(
+        [Described(type: type ?? ItemType.movie, title: '', mbid: db.idFor(number), url: '$uri')],
+        source: db.label,
+        isPlaylist: false,
+      );
+    }
     final host = uri.host.toLowerCase();
     bool on(String domain) => host == domain || host.endsWith('.$domain');
     if (on('spotify.com')) return _spotify(uri, cancel);

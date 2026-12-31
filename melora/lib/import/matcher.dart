@@ -5,6 +5,7 @@ import '../catalog/catalog.dart';
 import '../catalog/mb_mapping.dart';
 import '../catalog/mb_query.dart';
 import '../catalog/request_queue.dart';
+import '../catalog/titles.dart' show splitYear;
 import '../core/json.dart';
 import '../core/text.dart';
 import '../core/titles.dart';
@@ -33,8 +34,8 @@ class MusicMatcher {
       };
       final linked = {
         for (final one in wanted)
-          if (one.type == type && one.mbid == null && one.url != null && serviceIdForUrl(one.url!) != null)
-            one.url!: one,
+          if (type.isMusic && one.type == type && one.mbid == null)
+            if (one.url case final url? when serviceIdForUrl(url) != null) url: one,
       };
       for (final urls in _chunks(linked.keys.toList())) {
         final known = await _quietly(() => _catalog.idsByLink(type, urls, cancel: cancel));
@@ -103,6 +104,14 @@ class MusicMatcher {
 
   /// The best matches for one, most likely first.
   Future<List<MatchCandidate>> find(Described wanted, {CancelToken? cancel}) async {
+    if (wanted.title.isEmpty) {
+      // It came as an id alone, and nobody knows that id.
+      if (wanted.type.isMusic) throw const CatalogException('This is no longer in the music database.', status: 404);
+      // Or somebody was busy. Asking again tells which it was.
+      final title = ScreenTitle(type: wanted.type, mbid: wanted.mbid ?? '', title: '');
+      return [MatchCandidate((await _catalog.titles.details(title, cancel: cancel)).title, 1)];
+    }
+    if (!wanted.type.isMusic) return _findTitle(wanted, cancel);
     final found = <String, ({MusicEntity entity, double confidence, double order})>{};
     double best() => found.values.fold(0, (most, one) => math.max(most, one.confidence));
     Future<void> ask(String query, {bool simple = false, int limit = 20}) async {
@@ -142,6 +151,8 @@ class MusicMatcher {
         if (best() < likely && title.short != words && title.short.isNotEmpty) {
           await ask('recording:(${escapeLucene(title.short)})$by', limit: 15);
         }
+      case ItemType.movie || ItemType.show:
+        break;
     }
     // Last, the way the search box of the website does it.
     if (best() < likely && wanted.type != ItemType.artist) {
@@ -149,6 +160,14 @@ class MusicMatcher {
     }
     final all = found.values.toList()..sort((a, b) => b.order.compareTo(a.order));
     return [for (final one in all.take(8)) MatchCandidate(_linked(one.entity, wanted), one.confidence)];
+  }
+
+  /// The databases of movies and shows do the finding themselves.
+  Future<List<MatchCandidate>> _findTitle(Described wanted, CancelToken? cancel) async {
+    final page = await _catalog.titles.search(wanted.type, wanted.title, cancel: cancel);
+    final found = [for (final title in page.items) MatchCandidate(title, rate(wanted, title))]
+      ..sort((a, b) => b.confidence.compareTo(a.confidence));
+    return found.take(8).toList();
   }
 
   static String _phrase(String name) => '"${escapeLucene(name)}"';
@@ -167,6 +186,18 @@ class MusicMatcher {
     if (found.type != wanted.type) return 0;
     if (found is Artist) {
       return math.max(similarity(wanted.title, found.title), similarity(wanted.title, found.sortName ?? '') * 0.97);
+    }
+    if (found is ScreenTitle) {
+      double fit(String title, int? year) {
+        final same = math.max(similarity(title, found.title), similarity(title, found.disambiguation ?? ''));
+        // Remakes have the same name. Without a year nothing tells them apart.
+        if (year == null || found.year == null) return same * 0.8;
+        return (year - found.year!).abs() <= 1 ? same : same * 0.5;
+      }
+
+      final asWritten = fit(wanted.title, yearOf(wanted.date));
+      final dated = wanted.date == null ? splitYear(wanted.title) : null;
+      return dated == null ? asWritten : math.max(asWritten, fit(dated.name, dated.year));
     }
     final title = SongTitle.parse(wanted.title);
     final other = SongTitle.parse(found.title, found.disambiguation);

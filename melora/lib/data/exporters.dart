@@ -37,10 +37,10 @@ enum ExportFormat {
     xspf => 'Import it in a playlist-transfer tool such as Soundiiz, then pick where it should go.',
     m3u => 'A playlist file with $service links. Transfer tools can match and import the songs.',
     jspf => 'The playlist format ListenBrainz uses. Songs are identified by their MusicBrainz ids.',
-    text => 'Paste it into TuneMyMusic or Soundiiz to rebuild this as a playlist in your app.',
-    html =>
-      'One web page with a button for each of your services under every item. Open it anywhere or send it to a friend.',
-    links => 'Each item with its $service link, ready to paste into a chat or a note.',
+    text =>
+      'One line per item, to paste anywhere. TuneMyMusic and Soundiiz turn the songs into a playlist in your app.',
+    html => 'One web page with a button under every item for each place it opens in. Open it anywhere or send it to a friend.',
+    links => 'Each item with a link, ready to paste into a chat or a note.',
     csv => 'Opens in Excel or Google Sheets, with tags, ratings and notes.',
     backup => 'Keeps everything, including notes, tags and ratings. Import it in Settings on any device.',
   };
@@ -83,11 +83,13 @@ class Exporter {
   };
 
   String _url(MusicEntity entity) {
+    // Services can only search for movies and shows. Their own page is exact.
+    if (entity is ScreenTitle && entity.pageUrl.isNotEmpty) return entity.pageUrl;
     final links = linksFor(entity, prefs, players: true);
     for (final link in links) {
       if (link.service.id == serviceId) return link.url;
     }
-    return links.firstOrNull?.url ?? entity.musicBrainzUrl;
+    return links.firstOrNull?.url ?? entity.pageUrl;
   }
 
   String _m3u() {
@@ -115,7 +117,7 @@ class Exporter {
       out
         ..writeln('    <track>')
         ..writeln('      <location>${escapeXml(_url(song))}</location>');
-      if (!song.manual) out.writeln('      <identifier>${escapeXml(song.musicBrainzUrl)}</identifier>');
+      if (!song.manual) out.writeln('      <identifier>${escapeXml(song.pageUrl)}</identifier>');
       out
         ..writeln('      <title>${escapeXml(song.title)}</title>')
         ..writeln('      <creator>${escapeXml(song.credit)}</creator>');
@@ -142,7 +144,7 @@ class Exporter {
                 'creator': song.credit,
                 'album': ?song.album,
                 'duration': ?song.lengthMs,
-                if (!song.manual) 'identifier': [song.musicBrainzUrl],
+                if (!song.manual) 'identifier': [song.pageUrl],
               },
           ],
         },
@@ -166,7 +168,9 @@ class Exporter {
       'Genres',
       'Notes',
       'Added',
-      'MusicBrainz',
+      'Page',
+      'Want to watch',
+      'Watched on',
     ];
     final rows = items.map((item) {
       final entity = item.entity;
@@ -176,13 +180,19 @@ class Exporter {
         entity.credit,
         entity is Song ? entity.album ?? '' : '',
         '${entity.year ?? ''}',
-        entity is Song ? formatDuration(entity.lengthMs) : '',
+        formatDuration(switch (entity) {
+          Song(:final lengthMs) => lengthMs,
+          ScreenTitle(:final minutes?) => minutes * 60000,
+          _ => null,
+        }),
         item.rating == 0 ? '' : '${item.rating}',
         item.tags.join('; '),
         entity.genres.join('; '),
         item.notes,
         DateTime.fromMillisecondsSinceEpoch(item.addedAt).toUtc().toIso8601String().split('T').first,
-        entity.manual ? '' : entity.musicBrainzUrl,
+        entity.manual ? entity.links.values.firstOrNull ?? '' : entity.pageUrl,
+        item.watch.wanted ? 'Yes' : '',
+        item.watch.on ?? '',
       ];
     });
     // The mark at the start makes Excel read the file as UTF-8.
@@ -205,18 +215,28 @@ class Exporter {
         entity is Song ? entity.album ?? '' : entity.type.one,
         '${entity.year ?? ''}',
       ].where((s) => s.isNotEmpty).join(', ');
+      final links = [
+        ...linksFor(entity, prefs, players: true),
+        // TVmaze asks for a link back wherever its data is shown.
+        if (entity is ScreenTitle) ...linksFor(entity, prefs, players: false).where((link) => link.exact),
+      ];
       final buttons = [
-        for (final link in linksFor(entity, prefs, players: true))
+        for (final link in links)
           '<a class="svc" href="${escapeXml(link.url)}" target="_blank" rel="noopener noreferrer" '
               'style="--c:${colorToHex(link.service.color)}">${escapeXml(link.service.name)}'
               '${link.exact ? '' : ' <small>search</small>'}</a>',
       ].join();
       final art = cover == null ? '' : '<img src="${escapeXml(cover)}" alt="" loading="lazy" onerror="this.remove()">';
-      return '<li><div class="art${entity.type == ItemType.artist ? ' round' : ''}">$art</div>'
+      final shape = entity.type == ItemType.artist ? ' round' : (entity.type.isMusic ? '' : ' tall');
+      return '<li><div class="art$shape">$art</div>'
           '<div class="text"><b>${escapeXml(entity.title)}</b><span class="sub">${escapeXml(sub)}</span>'
           '<div class="svcs">$buttons</div></div></li>';
     });
     final about = _description.isEmpty ? plural(items.length, 'item') : _description;
+    final sources = [
+      if (items.any((i) => i.type.isMusic)) ' Music data from MusicBrainz.',
+      if (items.any((i) => !i.type.isMusic)) ' Movie and TV data from TMDB, OMDb, TVmaze and Wikipedia.',
+    ].join();
     return '''
 <!doctype html>
 <html lang="en">
@@ -234,7 +254,7 @@ p{color:var(--ink2);margin:0 0 24px}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 li{display:flex;gap:14px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .art{width:64px;height:64px;flex:none;border-radius:4px;overflow:hidden;background:linear-gradient(135deg,#c2a9ff,#5a3fa8)}
-.art.round{border-radius:50%}.art img{width:100%;height:100%;object-fit:cover;display:block}
+.art.round{border-radius:50%}.art.tall{height:96px}.art img{width:100%;height:100%;object-fit:cover;display:block}
 .text{display:flex;flex-direction:column;gap:2px;min-width:0}.sub{color:var(--ink2);font-size:13px}
 .svcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .svc{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:inherit;text-decoration:none;box-shadow:inset 4px 0 0 var(--c)}
@@ -249,7 +269,7 @@ footer{margin-top:28px;color:var(--ink2);font-size:13px}
 <ul>
 ${rows.join('\n')}
 </ul>
-<footer>Made with Melora, ${formatDay(_now)}. Music data from MusicBrainz.</footer>
+<footer>Made with Melora, ${formatDay(_now)}.$sources</footer>
 </main>
 </body>
 </html>

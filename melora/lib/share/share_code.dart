@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../catalog/titles.dart' show splitYear;
 import '../core/inflate.dart';
 import '../core/json.dart';
 import '../core/text.dart';
@@ -81,7 +82,13 @@ class SharedMusic {
 
   // ----------------------------------------------------------------- packing
 
-  static const _letter = {ItemType.song: 'r', ItemType.album: 'g', ItemType.artist: 'a'};
+  static const _letter = {
+    ItemType.song: 'r',
+    ItemType.album: 'g',
+    ItemType.artist: 'a',
+    ItemType.movie: 'f',
+    ItemType.show: 't',
+  };
 
   /// Small enough for a QR code: two bytes for the length of the first part,
   /// that part as compressed JSON, and then the ids of everything the catalog
@@ -104,7 +111,8 @@ class SharedMusic {
         'm': [
           for (final entity in own)
             [
-              entity.title,
+              // A movie takes its year along: "Dune (2021)".
+              entity is ScreenTitle ? entity.fullName : entity.title,
               entity.credit,
               entity.links.values.firstOrNull ?? '',
               if (entity case Song(:final lengthMs?)) lengthMs ~/ 1000,
@@ -225,10 +233,12 @@ class SharedMusic {
           final name = words.isEmpty ? null : asText(words[0]);
           if (name == null) return null;
           final link = words.length > 2 ? asText(words[2]) : null;
+          final dated = type.isMusic ? null : splitYear(name, inBrackets: true);
           described.add(
             Described(
               type: type,
-              title: name,
+              title: dated?.name ?? name,
+              date: dated?.year.toString(),
               artists: [if (words.length > 1) ?asText(words[1])],
               url: link != null && isWebUrl(link) ? link : null,
               lengthMs: words.length > 3 ? (asInt(words[3]) ?? 0) * 1000 : null,
@@ -295,6 +305,7 @@ class SharedItem {
     // Of what the catalog knows, only the id was sent.
     title: _described?.title ?? entity.title,
     artists: _described?.artists ?? [?asText(entity.credit)],
+    date: entity is ScreenTitle ? entity.date : null,
     mbid: entity.manual && _described?.mbid == null ? null : entity.mbid,
     url: _described == null ? entity.links.values.firstOrNull : _described.url,
     lengthMs: _described?.lengthMs,

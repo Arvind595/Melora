@@ -38,7 +38,7 @@ Future<void> showScanner(BuildContext context) async {
   await takeCode(context, found);
 }
 
-/// Acts on what was in a code: music from another Melora, or a link.
+/// Acts on what was in a code: something from another Melora, or a link.
 Future<void> takeCode(BuildContext context, Object found) async {
   final music = found is SharedMusic ? found : ShareCode.read(found as String);
   if (music != null) {
@@ -54,8 +54,8 @@ Future<void> takePicture(BuildContext context, PickedFile file) async {
   try {
     final text = await CodeReader.inPicture(file.bytes);
     if (!context.mounted) return;
-    if (text == null || !_isMusic(text)) {
-      shell.say(text == null ? 'There is no code in this picture' : 'The code in this picture is not about music');
+    if (text == null || !_isForUs(text)) {
+      shell.say(text == null ? 'There is no code in this picture' : 'The code in this picture is not for Melora');
     } else if (CodeStream.isFrame(text)) {
       shell.say('This is one part of a moving code. Scan it with the camera.');
     } else {
@@ -69,7 +69,8 @@ Future<void> takePicture(BuildContext context, PickedFile file) async {
 bool isPicture(PickedFile file) =>
     RegExp(r'\.(png|jpe?g|webp|gif|bmp|heic)$', caseSensitive: false).hasMatch(file.name);
 
-bool _isMusic(String text) => ShareCode.isOurs(text) || LinkReader.linkIn(text) != null;
+/// What another Melora shares, or any link. Where that leads is found out next.
+bool _isForUs(String text) => ShareCode.isOurs(text) || LinkReader.linkIn(text) != null;
 
 class ScanPage extends StatefulWidget {
   const ScanPage({super.key});
@@ -96,7 +97,7 @@ class _ScanPageState extends State<ScanPage> {
       } else if (_collector.progress != before) {
         setState(() => _useless = null);
       }
-    } else if (_isMusic(text)) {
+    } else if (_isForUs(text)) {
       _finish(text);
     } else if (_useless != text) {
       setState(() => _useless = text);
@@ -134,9 +135,9 @@ class _ScanPageState extends State<ScanPage> {
         switch (_useless) {
           null when _collector.pieces > 0 =>
             'Hold still. ${(_collector.progress * 100).round()}% of the library is here.',
-          null => 'Point the camera at a code from Melora, Spotify or any other music app.',
+          null => 'Point the camera at a code from Melora, or any code that links to a song, movie or TV show.',
           '' => 'There is no code in that picture.',
-          _ => 'This code is not about music.',
+          _ => 'This code is not for Melora.',
         };
     return Theme(
       // The camera is a dark room whatever the theme.

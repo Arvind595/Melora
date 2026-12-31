@@ -10,6 +10,7 @@ import 'package:flutter/painting.dart';
 import 'package:http/http.dart' as http;
 
 import '../catalog/api_client.dart' show userAgent;
+import '../models/music.dart' show ScreenTitle;
 
 /// Loads pictures from the web and keeps them on disk, so the library looks the
 /// same offline. Remembers what doesn't exist too: many releases have no cover.
@@ -47,7 +48,9 @@ class CoverLoader {
 
   Future<Uint8List?> _loadOne(String url) async {
     if (_failed.contains(url)) return null;
-    final file = _file(url, 'img'), missing = _file(url, 'none');
+    // Those of TMDB may not be kept for ever.
+    final file = _file(url, url.startsWith('https://image.tmdb.org/') ? 'tmdb' : 'img');
+    final missing = _file(url, 'none');
     try {
       if (file != null && file.existsSync()) return await file.readAsBytes();
       if (missing != null && missing.existsSync()) {
@@ -111,10 +114,16 @@ class CoverLoader {
 
   static void _tidy(String path) {
     try {
+      final tooOld = DateTime.now().subtract(ScreenTitle.keepFor);
       final files = [
         for (final entry in Directory(path).listSync())
           if (entry is File) (file: entry, stat: entry.statSync()),
       ];
+      files.removeWhere((f) {
+        final expired = f.file.path.endsWith('.tmdb') && f.stat.modified.isBefore(tooOld);
+        if (expired) f.file.deleteSync();
+        return expired;
+      });
       var total = files.fold(0, (sum, f) => sum + f.stat.size);
       if (total <= _diskLimit) return;
       files.sort((a, b) => a.stat.modified.compareTo(b.stat.modified));

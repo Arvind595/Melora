@@ -8,7 +8,9 @@ import '../pages/album_page.dart';
 import '../pages/artist_page.dart';
 import '../pages/set_page.dart';
 import '../pages/song_page.dart';
+import '../pages/title_page.dart';
 import '../theme/ambience.dart';
+import '../widgets/watch.dart';
 import 'catalog_search.dart';
 import 'page_route.dart';
 
@@ -38,6 +40,7 @@ class LibraryFilter {
     this.setId,
     this.unsorted = false,
     this.decade,
+    this.watch,
   });
 
   final ItemType? type;
@@ -52,8 +55,13 @@ class LibraryFilter {
   /// First year of the decade of release, such as 1970.
   final int? decade;
 
+  /// Only movies and shows with this mark.
+  final WatchMark? watch;
+
   /// Whether anything besides the type narrows the list.
-  bool get isActive => activeCount > 0 || text.isNotEmpty;
+  bool get isActive => activeCount > 0 || text.isNotEmpty || watch != null;
+
+  /// How many are on in the filter panel. The text and the marks are on the page.
   int get activeCount =>
       tags.length + (minRating > 0 ? 1 : 0) + (setId != null ? 1 : 0) + (unsorted ? 1 : 0) + (decade != null ? 1 : 0);
 
@@ -65,6 +73,7 @@ class LibraryFilter {
     String? Function()? setId,
     bool? unsorted,
     int? Function()? decade,
+    WatchMark? Function()? watch,
   }) => LibraryFilter(
     type: type == null ? this.type : type(),
     text: text ?? this.text,
@@ -73,6 +82,7 @@ class LibraryFilter {
     setId: setId == null ? this.setId : setId(),
     unsorted: unsorted ?? this.unsorted,
     decade: decade == null ? this.decade : decade(),
+    watch: watch == null ? this.watch : watch(),
   );
 
   LibraryFilter cleared() => LibraryFilter(type: type);
@@ -176,6 +186,7 @@ class ShellController extends ChangeNotifier {
     Song() => SongPage(song: entity, heroTag: heroTag),
     Album() => AlbumPage(album: entity, heroTag: heroTag),
     Artist() => ArtistPage(artist: entity, heroTag: heroTag),
+    ScreenTitle() => TitlePage(title: entity, heroTag: heroTag),
   });
 
   void openArtist(ArtistRef artist) => openEntity(Artist(mbid: artist.id, title: artist.name));

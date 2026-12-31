@@ -10,8 +10,14 @@ import '../players/services.dart';
 import 'app_scope.dart';
 import 'panels/set_picker.dart';
 import 'panels/share_panel.dart';
+import 'panels/song_form.dart';
+import 'panels/title_form.dart';
 import 'widgets/menu.dart';
 import 'widgets/service_badge.dart';
+import 'widgets/watch.dart';
+
+/// What can be added without a database that knows it.
+const typesByHand = [ItemType.song, ItemType.movie, ItemType.show];
 
 /// What can be done with an item from anywhere in the app.
 extension ItemActions on BuildContext {
@@ -36,6 +42,23 @@ extension ItemActions on BuildContext {
         if (where.mounted) unawaited(where.addToSets([entity]));
       },
     );
+  }
+
+  /// Changes what the user has seen of a movie or a show, or wants to see. That
+  /// saves it too, since there is no other place to keep it.
+  void setWatch(ScreenTitle title, Watch Function(Watch now) change) {
+    final library = app.library;
+    var item = library.savedVersionOf(title);
+    if (item == null) {
+      item = library.save(title);
+      app
+        ..confirm()
+        ..enricher.add([item.key]);
+      shell.say('Saved “${title.title}”');
+    } else {
+      app.tick();
+    }
+    library.setWatch(item.key, change(item.watch));
   }
 
   void removeItems(Iterable<String> keys, String what) {
@@ -69,6 +92,19 @@ extension ItemActions on BuildContext {
 
   Future<void> addToSets(List<MusicEntity> entities) => showSetPicker(this, entities);
 
+  /// Adds something by hand. Asks for the kind first when there is no [type].
+  Future<void> addByHand({ItemType? type, String title = ''}) => switch (type) {
+    null => showMeloraMenu(
+      this,
+      entries: [
+        for (final type in typesByHand)
+          MenuEntry(LucideIcons.plus, 'Add a ${type.word}', () => addByHand(type: type, title: title)),
+      ],
+    ),
+    ItemType.movie || ItemType.show => showTitleForm(this, type, title: title),
+    _ => showSongForm(this, title: title),
+  };
+
   /// The menu behind the three dots, a long press or a right click.
   Future<void> showItemMenu(MusicEntity entity, {Offset? at, List<MenuEntry> extra = const []}) {
     final best = _best(entity);
@@ -85,6 +121,14 @@ extension ItemActions on BuildContext {
       entries: [
         MenuEntry(LucideIcons.listPlus, 'Add to set', () => addToSets([entity])),
         if (saved == null) MenuEntry(LucideIcons.heart, 'Save to library', () => toggleSaved(entity)),
+        if (entity is ScreenTitle)
+          for (final mark in WatchMark.values)
+            MenuEntry(
+              mark.icon,
+              mark.label,
+              () => setWatch(entity, mark.flip),
+              checked: saved != null && mark.isOn(saved.watch),
+            ),
         MenuEntry(LucideIcons.info, 'Details', () => shell.openEntity(best)),
         if (lead != null) MenuEntry(LucideIcons.micVocal, 'Go to ${lead.name}', () => shell.openArtist(lead)),
         if (entity case Song(albumMbid: final album?, album: final title?))
@@ -94,11 +138,11 @@ extension ItemActions on BuildContext {
             () => shell.openEntity(Album(mbid: album, title: title, credit: entity.credit, artists: entity.artists)),
           ),
         for (final link in info) MenuEntry(LucideIcons.externalLink, link.service.name, () => openIn(entity, link)),
-        MenuEntry(
-          LucideIcons.copy,
-          entity.type == ItemType.artist ? 'Copy name' : 'Copy artist and title',
-          () => copyText(entity.fullName, 'Copied “${entity.fullName}”'),
-        ),
+        MenuEntry(LucideIcons.copy, switch (entity) {
+          Artist() => 'Copy name',
+          ScreenTitle() => 'Copy title',
+          _ => 'Copy artist and title',
+        }, () => copyText(entity.fullName, 'Copied “${entity.fullName}”')),
         MenuEntry(LucideIcons.qrCode, 'Share', () => shareEntity(this, best)),
         ...extra,
         if (saved != null)
@@ -147,10 +191,8 @@ String describe(MusicEntity entity) => switch (entity) {
 
 String describeCount(Iterable<LibraryItem> items) {
   int count(ItemType type) => items.where((i) => i.type == type).length;
-  final songs = count(ItemType.song), albums = count(ItemType.album), artists = count(ItemType.artist);
   return joinList([
-    if (songs > 0) plural(songs, 'song'),
-    if (albums > 0) plural(albums, 'album'),
-    if (artists > 0) plural(artists, 'artist'),
+    for (final type in ItemType.values)
+      if (count(type) > 0) plural(count(type), type.word),
   ]);
 }
