@@ -595,8 +595,10 @@ class WikipediaTitles extends TitleSource {
       ..sort((a, b) => (asInt(a['index']) ?? 0).compareTo(asInt(b['index']) ?? 0));
     // It looks through whole articles, best first. What one is about is in its
     // names, its description and its first sentence. One word in a name has to
-    // do when nothing has them all, as in "Dune movie".
-    String told(Json page, List<String> fields) => normalize([for (final field in fields) ?page[field]].join(' '));
+    // do when nothing has them all, as in "Dune movie". Spaces don't count:
+    // people write "Spiderman".
+    String told(Json page, List<String> fields) =>
+        normalize([for (final field in fields) ?page[field]].join(' ')).replaceAll(' ', '');
     const names = ['title', 'redirecttitle'];
     var fitting = pages.where((page) => containsWords(told(page, [...names, 'description', 'extract']), text)).toList();
     if (fitting.isEmpty) {

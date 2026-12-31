@@ -268,10 +268,24 @@ void main() {
       expect(hosts(), [_tmdb, _omdb, _wiki, _wiki], reason: 'only the last one is asked twice');
     });
 
-    test('finds nothing without calling it a problem', () async {
-      final titles = open({_maze: (_, _) => <Object>[], _wiki: (_, _) => 500});
+    test('finds nothing only when those that want no key say so', () async {
+      Object? wikipedia = _wikiPages(const []);
+      final titles = open({_tmdb: (_, _) => 500, _maze: (_, _) => <Object>[], _wiki: (_, _) => wikipedia}, tmdb: _key);
       final page = await titles.search(ItemType.show, 'qwxzv');
       expect((page.items.length, page.total, page.nextOffset), (0, 0, null));
+      api.clearCache();
+      wikipedia = 500;
+      await expectLater(titles.search(ItemType.show, 'qwxzv'), fails('Wikipedia had a problem'));
+    });
+
+    test('still asks Wikipedia after a moment without a connection', () async {
+      final answers = <String, _Answers>{};
+      final titles = open(answers);
+      // TVmaze has nothing to go by here, which is not the same as an answer.
+      final dark = numbered(ItemType.show, TitleDb.wikidata, 28443710);
+      await expectLater(titles.details(dark), fails('Can’t reach Wikipedia'));
+      answers[_wiki] = (_, _) => _wikiPages([_wikiPage('Dune (2021 film)', 'Q60834962')]);
+      expect(names(await titles.search(ItemType.movie, 'dune')), ['Dune (2021)']);
     });
 
     test('leaves a database alone that can’t be reached while others can', () async {
@@ -698,12 +712,15 @@ void main() {
           _wikiPage('Dinner for Schmucks', 'Q1', about: '2010 film by Jay Roach'),
           {..._wikiPage('Dilwale Dulhania Le Jayenge', 'Q2', about: '1995 Indian film'), 'redirecttitle': 'DDLJ'},
           _wikiPage('Tenet (film)', 'Q3', extract: 'Tenet is a 2020 film directed by Christopher Nolan.'),
+          _wikiPage('Spider-Man: No Way Home', 'Q4', about: '2021 film by Jon Watts'),
+          _wikiPage('Memento (film)', 'Q5', about: '2000 film by Christopher Nolan'),
         ], next: 20),
       });
       for (final (text, found) in [
         ('inception', ['Inception (2010)']),
+        ('spiderman', ['Spider-Man: No Way Home (2021)']),
         ('Inception movie', ['Inception (2010)']),
-        ('christopher nolan', ['Inception (2010)', 'Tenet (2020)']),
+        ('christopher nolan', ['Inception (2010)', 'Tenet (2020)', 'Memento (2000)']),
         ('ddlj', ['Dilwale Dulhania Le Jayenge (1995)']),
         ('interstellar', <String>[]),
       ]) {
@@ -797,6 +814,30 @@ void main() {
       expect(found.source.url, 'https://de.wikipedia.org/wiki/Chihiros_Reise_ins_Zauberland');
       expect(found.web, isEmpty, reason: 'the website there is often an advertisement');
     });
+  });
+
+  test('a movie is unknown only when Wikidata says so', () async {
+    var busy = 1;
+    final wikidata = _wikidata({
+      'Q25188': _entity('Inception', {
+        'P345': ['tt1375666'],
+        'P4947': ['27205'],
+      }),
+    });
+    final titles = open({
+      _maze: (_, _) => 404,
+      _omdb: (_, _) => 401,
+      _data: (asked, path) => busy-- > 0 ? 429 : wikidata(asked, path),
+    }, omdb: 'abcd1234');
+    final inception = numbered(ItemType.movie, TitleDb.imdb, 1375666);
+    expect((await titles.details(inception)).title.title, 'Inception');
+    // OMDb can do nothing with a number of Wikidata, so its complaint stands.
+    await titles.details(numbered(ItemType.movie, TitleDb.wikidata, 25188));
+    expect(titles.withKeys.last.refusal, startsWith('OMDb didn’t accept your key'));
+
+    api.clearCache();
+    busy = 1000;
+    await expectLater(titles.details(inception), fails('Wikipedia is busy'));
   });
 
   group('a saved title', () {

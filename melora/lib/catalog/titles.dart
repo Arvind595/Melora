@@ -93,7 +93,8 @@ class TitleCatalog {
   late final List<KeyedSource> withKeys = [_tmdb, _omdb];
 
   /// Databases that were out of reach while another one wasn't, and until when
-  /// to leave them alone. It saves waiting for them each time.
+  /// to leave them alone. It saves waiting for them each time. Wikipedia is
+  /// never among them: without a key there is nobody else to ask about movies.
   final _resting = <TitleSource, DateTime>{};
   static const _rest = Duration(minutes: 5);
 
@@ -111,35 +112,40 @@ class TitleCatalog {
   }
 
   /// The first answer that [isGood], or else the first one at all. Null when
-  /// nobody has one, and an error only when nobody could be asked.
+  /// nobody has one, and an error when somebody who might couldn't be asked.
   Future<({T answer, TitleSource from})?> _ask<T>(
     List<TitleSource> sources,
     Future<T?> Function(TitleSource source, int retries) question, {
     bool Function(T answer)? isGood,
   }) async {
     ({T answer, TitleSource from})? found;
-    CatalogException? problem;
+    CatalogException? problem, gap;
     var answered = false;
     final silent = <TitleSource>[];
     for (final source in sources) {
+      final isLastHope = found == null && (source == _wikipedia || source == sources.last);
       try {
-        final answer = await question(source, source == sources.last && found == null ? 1 : 0);
+        final answer = await question(source, isLastHope ? 1 : 0);
         answered = true;
-        if (source is KeyedSource) source.refusal = null;
         if (answer == null) continue;
+        if (source is KeyedSource) source.refusal = null;
         if (isGood?.call(answer) ?? true) {
           found = (answer: answer, from: source);
           break;
         }
         found ??= (answer: answer, from: source);
       } on CatalogException catch (error) {
-        if (error.isOffline) silent.add(source);
+        if (error.isOffline && source != _wikipedia) silent.add(source);
         if (source is KeyedSource && error.status == 401) source.refusal = error.message;
         problem ??= error;
+        if (source is! KeyedSource) gap ??= error;
       }
     }
     // When nobody answers, it is the connection and not them.
     if (!answered && problem != null) throw problem;
+    // Those that want no key know nearly everything between them. While one of
+    // them can't say, nobody can tell that a title is unknown.
+    if (found == null && gap != null) throw gap;
     for (final source in silent) {
       _resting[source] = DateTime.now().add(_rest);
     }

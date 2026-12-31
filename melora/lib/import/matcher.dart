@@ -5,7 +5,7 @@ import '../catalog/catalog.dart';
 import '../catalog/mb_mapping.dart';
 import '../catalog/mb_query.dart';
 import '../catalog/request_queue.dart';
-import '../catalog/titles.dart' show TitleCatalog, splitYear;
+import '../catalog/titles.dart' show splitYear;
 import '../core/json.dart';
 import '../core/text.dart';
 import '../core/titles.dart';
@@ -106,8 +106,10 @@ class MusicMatcher {
   Future<List<MatchCandidate>> find(Described wanted, {CancelToken? cancel}) async {
     if (wanted.title.isEmpty) {
       // It came as an id alone, and nobody knows that id.
-      if (!wanted.type.isMusic) throw TitleCatalog.unknown;
-      throw const CatalogException('This is no longer in the music database.', status: 404);
+      if (wanted.type.isMusic) throw const CatalogException('This is no longer in the music database.', status: 404);
+      // Or somebody was busy. Asking again tells which it was.
+      final title = ScreenTitle(type: wanted.type, mbid: wanted.mbid ?? '', title: '');
+      return [MatchCandidate((await _catalog.titles.details(title, cancel: cancel)).title, 1)];
     }
     if (!wanted.type.isMusic) return _findTitle(wanted, cancel);
     final found = <String, ({MusicEntity entity, double confidence, double order})>{};

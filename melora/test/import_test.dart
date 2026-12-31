@@ -789,6 +789,7 @@ void main() {
         retryDelay: const Duration(milliseconds: 1),
         client: MockClient((request) async {
           final asked = request.url.queryParameters;
+          if (asked['srsearch']?.contains('tt8888888') ?? false) return http.Response('', 500);
           final Object? answer = switch ((request.url.host, request.url.path)) {
             ('api.tvmaze.com', '/lookup/shows') when asked['imdb'] == 'tt5753856' => dark,
             ('api.tvmaze.com', '/shows/17861') => dark,
@@ -825,6 +826,7 @@ void main() {
         DescribedList([
           Described(type: ItemType.movie, title: '', mbid: TitleDb.imdb.idFor(9999999)),
           const Described(title: '', mbid: 'b1a9c0e9-d987-4042-ae91-78d6a3267d69'),
+          Described(type: ItemType.movie, title: '', mbid: TitleDb.imdb.idFor(8888888)),
           const Described(type: ItemType.movie, title: 'Our holidays'),
         ]),
       ],
@@ -843,12 +845,16 @@ void main() {
         ('Dark (2017)', Certainty.sure, true),
         (null, Certainty.asWritten, false),
         (null, Certainty.asWritten, false),
+        (null, Certainty.asWritten, false),
         ('Our holidays', Certainty.asWritten, true),
       ],
     );
     expect(
       [for (final row in job.rows) row.problem],
-      [null, null, TitleCatalog.unknown.message, null, null, TitleCatalog.unknown.message, contains('no longer'), null],
+      [
+        ...[null, null, TitleCatalog.unknown.message, null, null],
+        ...[TitleCatalog.unknown.message, contains('no longer'), startsWith('Wikipedia had a problem'), null],
+      ],
     );
     expect(job.save(library).keys, [
       'movie:${TitleDb.wikidata.idFor(60834962)}',
