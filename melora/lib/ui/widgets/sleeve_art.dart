@@ -95,6 +95,8 @@ class SleevePainter extends CustomPainter {
         rect: Offset.zero & size,
         image: print,
         fit: BoxFit.cover,
+        // On a poster the right side is cut off, since the letters begin on the left.
+        alignment: Alignment.centerLeft,
         filterQuality: FilterQuality.medium,
       );
     } on ui.PictureRasterizationException {

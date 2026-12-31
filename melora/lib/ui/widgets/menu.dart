@@ -90,40 +90,43 @@ class _EntryRow extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      if (entry.leading ??
-              (entry.icon == null ? null : Icon(entry.icon, size: 17, color: color.withValues(alpha: 0.85)))
-          case final lead?)
-        Padding(padding: const EdgeInsets.only(right: 13), child: lead),
-      Expanded(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              entry.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: MeloraText.label.copyWith(color: color),
-            ),
-            if (entry.about case final about?)
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text(
-                  about,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: MeloraText.meta.copyWith(fontSize: 12.5, color: context.colors.ink3),
-                ),
+  Widget build(BuildContext context) => Semantics(
+    checked: entry.checked,
+    child: Row(
+      children: [
+        if (entry.leading ??
+                (entry.icon == null ? null : Icon(entry.icon, size: 17, color: color.withValues(alpha: 0.85)))
+            case final lead?)
+          Padding(padding: const EdgeInsets.only(right: 13), child: lead),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                entry.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: MeloraText.label.copyWith(color: color),
               ),
-          ],
+              if (entry.about case final about?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(
+                    about,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MeloraText.meta.copyWith(fontSize: 12.5, color: context.colors.ink3),
+                  ),
+                ),
+            ],
+          ),
         ),
-      ),
-      if (entry.note case final note?)
-        Text(note, style: MeloraText.meta.copyWith(fontSize: 12, color: context.colors.ink3)),
-      if (entry.checked ?? false) Icon(Icons.check_rounded, size: 18, color: context.colors.accent),
-    ],
+        if (entry.note case final note?)
+          Text(note, style: MeloraText.meta.copyWith(fontSize: 12, color: context.colors.ink3)),
+        if (entry.checked ?? false) Icon(Icons.check_rounded, size: 18, color: context.colors.accent),
+      ],
+    ),
   );
 }
 

@@ -117,6 +117,7 @@ void main() {
 
   testWidgets('marks are set from the menu and narrow the library page', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final semantics = tester.ensureSemantics();
     final stage = await Stage.open(
       tester,
       size: const Size(393, 852),
@@ -143,11 +144,15 @@ void main() {
     expect(cover('Dune').aspectRatio, closeTo(Cover.ratioOf(ItemType.movie), 0.01));
     expect(cover('Dune').height, closeTo(cover('Teardrop').height, 1));
 
-    unawaited(stage.context.showItemMenu(_dune));
-    await stage.wait();
-    await tester.tap(find.text('Want to watch').last);
-    await stage.wait();
-    expect(watch(_dune).wanted, isTrue);
+    for (final before in [false, true, false]) {
+      unawaited(stage.context.showItemMenu(_dune));
+      await stage.wait();
+      final entry = find.text('Want to watch').last;
+      expect(tester.getSemantics(entry), isSemantics(hasCheckedState: true, isChecked: before, hasTapAction: true));
+      await tester.tap(entry);
+      await stage.wait();
+      expect(watch(_dune).wanted, !before);
+    }
 
     // Its kind is off the screen until it is chosen.
     await tester.ensureVisible(find.text('Movies'));
@@ -175,6 +180,7 @@ void main() {
     expect(tester.getRect(find.text('TV shows')).right, lessThan(393));
     expect(card('Dark'), findsOne);
 
+    semantics.dispose();
     await stage.close();
     debugDefaultTargetPlatformOverride = null;
   });
