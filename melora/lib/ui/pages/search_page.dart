@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../catalog/mb_mapping.dart';
 import '../../core/text.dart';
 import '../../models/music.dart';
+import '../actions.dart';
 import '../app_scope.dart';
-import '../panels/song_form.dart';
 import '../shell/catalog_search.dart';
 import '../shell/search_field.dart';
 import '../shell/shell_controller.dart';
@@ -76,14 +76,16 @@ class SearchPage extends StatelessWidget {
         child: EmptyState(
           icon: LucideIcons.search,
           title: 'What are you looking for?',
-          text: 'Type a song, an album or an artist. To find one song exactly, put the artist first: Queen - Bohemian Rhapsody.',
+          text:
+              'Type a song, an album, an artist, a movie or a TV show. '
+              'To find one song exactly, put the artist first: Queen - Bohemian Rhapsody.',
           actions: [
             MeloraButton(
               'Try that one',
               kind: ButtonKind.primary,
               onPressed: () => shell.searchFor('Queen - Bohemian Rhapsody'),
             ),
-            MeloraButton('Add a song by hand', onPressed: () => showSongForm(context)),
+            Builder(builder: (context) => MeloraButton('Add by hand', onPressed: context.addByHand)),
           ],
         ),
       ),
@@ -134,8 +136,13 @@ class SearchPage extends StatelessWidget {
             child: EmptyState(
               icon: LucideIcons.searchX,
               title: 'Nothing found for “${search.text}”',
-              text: 'Check the spelling or try fewer words. If MusicBrainz doesn’t know it, you can still add it yourself.',
-              actions: [MeloraButton('Add it by hand', onPressed: () => showSongForm(context, title: search.text))],
+              text: 'Check the spelling or try fewer words. What no database knows, you can still add yourself.',
+              actions: [
+                Builder(
+                  builder: (context) =>
+                      MeloraButton('Add it by hand', onPressed: () => context.addByHand(title: search.text)),
+                ),
+              ],
             ),
           ),
         for (final type in CatalogSearch.order)
@@ -182,7 +189,9 @@ class SearchPage extends StatelessWidget {
       sliver = SliverToBoxAdapter(child: ErrorNote(results.error!, onRetry: () => search.retry(type)));
     } else if (results.status != ResultStatus.done) {
       sliver = SliverToBoxAdapter(
-        child: type == ItemType.song ? const RowSkeletons() : CardSkeletons(count: 7, round: type == ItemType.artist),
+        child: type == ItemType.song
+            ? const RowSkeletons()
+            : CardSkeletons(count: 7, round: type == ItemType.artist, tall: !type.isMusic),
       );
     } else if (type == ItemType.song) {
       sliver = SliverList.builder(
@@ -199,9 +208,10 @@ class SearchPage extends StatelessWidget {
           return CardGrid(
             // One full line on desktop, two on a phone.
             count: items.length.clamp(0, columns < 4 ? columns * 2 : columns),
+            tall: !type.isMusic,
             builder: (context, i) => Appear(
               index: i,
-              child: EntityCard(items[i], place: type.id, key: ValueKey(items[i].key)),
+              child: EntityCard(items[i], place: type.id, tall: !type.isMusic, key: ValueKey(items[i].key)),
             ),
           );
         },
@@ -228,7 +238,7 @@ class SearchPage extends StatelessWidget {
         PageSection(
           child: type == ItemType.song
               ? const RowSkeletons(count: 9)
-              : CardSkeletons(count: 7, round: type == ItemType.artist),
+              : CardSkeletons(count: 7, round: type == ItemType.artist, tall: !type.isMusic),
         ),
       ];
     }
@@ -237,8 +247,15 @@ class SearchPage extends StatelessWidget {
         PageSection(
           child: EmptyState(
             icon: LucideIcons.searchX,
-            title: 'No ${type.many.toLowerCase()} found',
+            title: 'No ${type.words} found',
             text: 'Try fewer words, or look under another kind.',
+            actions: [
+              if (typesByHand.contains(type))
+                MeloraButton(
+                  'Add it by hand',
+                  onPressed: () => context.addByHand(type: type, title: search.text),
+                ),
+            ],
           ),
         ),
       ];
@@ -266,7 +283,9 @@ class SearchPage extends StatelessWidget {
               )
             : CardGrid(
                 count: items.length,
-                builder: (context, i) => EntityCard(items[i], place: 'all', key: ValueKey(items[i].key)),
+                tall: !type.isMusic,
+                builder: (context, i) =>
+                    EntityCard(items[i], place: 'all', tall: !type.isMusic, key: ValueKey(items[i].key)),
               ),
       ),
       if (results.error case final error?)

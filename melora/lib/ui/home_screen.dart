@@ -14,6 +14,7 @@ import '../data/settings.dart';
 import '../models/music.dart';
 import '../players/services.dart';
 import 'actions.dart' show describe;
+import 'widgets/cover.dart';
 import 'widgets/disc.dart';
 import 'widgets/sleeve_art.dart';
 
@@ -116,7 +117,10 @@ class HomeScreen {
             },
           },
       ],
-      'recent': [for (final item in _library.items.take(_onShelf).toList()) await _describe(item, used)],
+      'recent': [
+        for (final item in _library.items.where((i) => i.type.isMusic).take(_onShelf).toList())
+          await _describe(item, used),
+      ],
     });
 
     final file = File(_path('widgets.json'));
@@ -136,7 +140,7 @@ class HomeScreen {
   List<LibraryItem> _fromFurtherBack() {
     final music = [
       for (final item in _library.items)
-        if (item.type != ItemType.artist) item,
+        if (SleeveWithDisc.hasDisc(item.type)) item,
     ];
     // The newest are on the shelf.
     final pool = music.length > 10 ? music.sublist(6) : music;

@@ -57,9 +57,9 @@ class SetsPage extends StatelessWidget {
               PageSection(
                 child: EmptyState(
                   icon: LucideIcons.layers,
-                  title: 'Sort your music your way',
+                  title: 'Sort your library your way',
                   text:
-                      'A set holds songs, albums and artists together: a mood, a trip, a language. '
+                      'A set holds songs, albums, artists, movies and TV shows together: a mood, a trip, a language. '
                       'One item can be in as many sets as you like.',
                   actions: [
                     MeloraButton(

@@ -354,7 +354,7 @@ class _SetList extends StatelessWidget {
               ? Padding(
                   padding: const EdgeInsets.fromLTRB(27, 4, 20, 0),
                   child: Text(
-                    'Group music by mood, trip or anything else.',
+                    'Group what you save by mood, trip or anything else.',
                     style: MeloraText.meta.copyWith(color: c.ink3, height: 1.4),
                   ),
                 )

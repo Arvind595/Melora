@@ -99,7 +99,7 @@ class _SetPageState extends State<SetPage> {
                     title: 'Nothing in here yet',
                     text: context.isCompact
                         ? 'Open anything in your library and press this set under Yours, or select several and add them together.'
-                        : 'Drag music onto this set in the sidebar, or press it under Yours on any item’s page.',
+                        : 'Drag anything onto this set in the sidebar, or press it under Yours on any item’s page.',
                     actions: [
                       MeloraButton(
                         'Go to library',

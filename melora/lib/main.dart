@@ -52,7 +52,7 @@ class _CannotStart extends StatelessWidget {
                   ),
                 ),
                 const Text(
-                  'Your music is still on this device. Restarting the device often helps. If it doesn’t, this is what went wrong:',
+                  'What you saved is still on this device. Restarting the device often helps. If it doesn’t, this is what went wrong:',
                   style: TextStyle(fontFamily: 'Archivo', fontSize: 15, height: 1.5, color: Color(0xffd1c9dd)),
                 ),
                 SelectableText(reason, style: const TextStyle(fontSize: 13, height: 1.5, color: Color(0xffaca2bb))),

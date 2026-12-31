@@ -43,8 +43,9 @@ class CatalogSearch extends ChangeNotifier {
   final Catalog _catalog;
   final SettingsStore _settings;
 
-  /// Requests run in this order, one a second.
-  static const order = [ItemType.song, ItemType.artist, ItemType.album];
+  /// The requests for music run in this order, one a second. Movies and shows
+  /// come from elsewhere and don't wait for them.
+  static const order = [ItemType.song, ItemType.artist, ItemType.album, ItemType.movie, ItemType.show];
 
   String _text = '';
   ItemType? _tab;

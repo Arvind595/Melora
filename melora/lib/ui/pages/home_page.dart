@@ -408,7 +408,7 @@ class _RediscoverState extends State<_Rediscover> with SingleTickerProviderState
         child: Row(
           children: [
             SizedBox(
-              width: art,
+              width: art * Cover.ratioOf(item.type),
               child: SleeveWithDisc(
                 entity: item.entity,
                 open: CurvedAnimation(parent: _open, curve: MeloraCurves.enter),
@@ -417,7 +417,7 @@ class _RediscoverState extends State<_Rediscover> with SingleTickerProviderState
                 shadow: true,
               ),
             ),
-            SizedBox(width: art * 0.3 + (compact ? 14 : 28)),
+            SizedBox(width: (SleeveWithDisc.hasDisc(item.type) ? art * 0.3 : 0) + (compact ? 14 : 28)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -537,7 +537,7 @@ class SetCard extends StatelessWidget {
 
 // ------------------------------------------------------------- first visit
 
-const _suggestions = ['Bohemian Rhapsody', 'Kesariya', 'Daft Punk', 'A.R. Rahman', 'Blue Train', 'Coldplay'];
+const _suggestions = ['Bohemian Rhapsody', 'Kesariya', 'Daft Punk', 'A.R. Rahman', '3 Idiots', 'Breaking Bad'];
 
 class _Welcome extends StatelessWidget {
   const _Welcome();
@@ -596,12 +596,12 @@ class _Welcome extends StatelessWidget {
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              'Look up any song, album or artist, keep the ones you love, and open them in the player you already use.',
+                              'Look up any song, album, artist, movie or TV show, keep the ones you love, and open them in the apps you already use.',
                               style: MeloraText.body.copyWith(fontSize: 16.5, color: c.ink2),
                             ),
                             const SizedBox(height: 26),
                             MeloraButton(
-                              'Search music',
+                              'Search',
                               icon: LucideIcons.search,
                               kind: ButtonKind.primary,
                               onPressed: context.shell.focusSearch,
@@ -645,7 +645,7 @@ class _Welcome extends StatelessWidget {
                         ? _StartCard(
                             icon: LucideIcons.refreshCw,
                             title: 'Bring your library here',
-                            text: 'Sign in with Google to get the music you saved on another device.',
+                            text: 'Sign in with Google to get what you saved on another device.',
                             onTap: () => showAccountPanel(context),
                           )
                         : _StartCard(

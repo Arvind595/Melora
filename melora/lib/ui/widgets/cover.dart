@@ -201,11 +201,11 @@ class SleeveWithDisc extends StatelessWidget {
   final Color? tint;
   final bool shadow;
 
+  static bool hasDisc(ItemType type) => type.isMusic && type != ItemType.artist;
+
   @override
   Widget build(BuildContext context) {
-    if (entity.type == ItemType.artist || !entity.type.isMusic) {
-      return Cover(entity, heroTag: heroTag, shadow: shadow, full: true);
-    }
+    if (!hasDisc(entity.type)) return Cover(entity, heroTag: heroTag, shadow: shadow, full: true);
     final (a, b) = sleeveInks(entity.mbid);
     final label = tint ?? a;
     return AspectRatio(
