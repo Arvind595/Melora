@@ -1,4 +1,5 @@
 import '../core/json.dart';
+import '../core/text.dart' show containsWords, normalize;
 import '../import/web_page.dart' show unescapeHtml;
 import '../models/music.dart';
 import '../models/title_ids.dart';
@@ -573,6 +574,7 @@ class WikipediaTitles extends TitleSource {
         'generator': 'search',
         'gsrsearch': 'hastemplate:"Infobox ${type == ItemType.show ? 'television' : 'film'}" $words',
         'gsrlimit': '20',
+        'gsrprop': 'redirecttitle',
         'gsroffset': '$offset',
         'prop': 'pageimages|pageprops|description|extracts',
         'exintro': '1',
@@ -591,17 +593,22 @@ class WikipediaTitles extends TitleSource {
     );
     final pages = maps(asMap(data['query'])?['pages'])
       ..sort((a, b) => (asInt(a['index']) ?? 0).compareTo(asInt(b['index']) ?? 0));
-    final next = asInt(asMap(data['continue'])?['gsroffset']);
-    final found = [for (final page in pages) ?_fromPage(type, page)];
-    // Best first. Behind the last one with the words in its name come those that
-    // only mention them somewhere, and there is no end to them.
-    final named = found.lastIndexWhere((one) => isCalled(one, text)) + 1;
-    final isEnd = named > 0 && named < found.length;
+    // It looks through whole articles, best first. What one is about is in its
+    // names, its description and its first sentence. One word in a name has to
+    // do when nothing has them all, as in "Dune movie".
+    String told(Json page, List<String> fields) => normalize([for (final field in fields) ?page[field]].join(' '));
+    const names = ['title', 'redirecttitle'];
+    var fitting = pages.where((page) => containsWords(told(page, [...names, 'description', 'extract']), text)).toList();
+    if (fitting.isEmpty) {
+      fitting = pages.where((page) => normalize(text).split(' ').any(told(page, names).contains)).toList();
+    }
+    final next = fitting.lastOrNull == pages.lastOrNull ? asInt(asMap(data['continue'])?['gsroffset']) : null;
+    final items = [for (final page in fitting) ?_fromPage(type, page)];
     return SearchPage(
-      isEnd ? found.sublist(0, named) : found,
-      total: isEnd ? offset + named : offset + found.length + (next == null ? 0 : 1),
+      items,
+      total: offset + items.length + (next == null ? 0 : 1),
       query: SearchQuery(text, source: name, year: year),
-      nextOffset: isEnd ? null : next,
+      nextOffset: next,
     );
   }
 

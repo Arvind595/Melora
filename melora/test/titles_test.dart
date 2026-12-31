@@ -682,7 +682,8 @@ void main() {
                 ],
         ),
       });
-      final films = await titles.search(ItemType.movie, 'space');
+      // Without letters in it, no page can miss any.
+      final films = await titles.search(ItemType.movie, '***');
       expect(
         [for (final one in films.items) (one.fullName, one.credit)],
         [('Star Wars (1977)', 'George Lucas'), ('3 Idiots (2009)', 'Rajkumar Hirani'), ('Scary Movie (2000)', '')],
@@ -690,21 +691,28 @@ void main() {
       expect(names(await titles.search(ItemType.show, 'chernobyl')), ['Chernobyl (2019)']);
     });
 
-    test('ends where the words are no longer in the name', () async {
+    test('leaves out pages that only mention the words somewhere', () async {
       final titles = open({
         _wiki: (_, _) => _wikiPages([
           _wikiPage('Inception', 'Q25188', about: '2010 film by Christopher Nolan', picture: 'https://w/i.jpg?utm=api'),
           _wikiPage('Dinner for Schmucks', 'Q1', about: '2010 film by Jay Roach'),
-          _wikiPage('Inception: The Cobol Job', 'Q2', about: '2010 film'),
-          _wikiPage('Paprika (2006 film)', 'Q3'),
+          {..._wikiPage('Dilwale Dulhania Le Jayenge', 'Q2', about: '1995 Indian film'), 'redirecttitle': 'DDLJ'},
+          _wikiPage('Tenet (film)', 'Q3', extract: 'Tenet is a 2020 film directed by Christopher Nolan.'),
         ], next: 20),
       });
-      final page = await titles.search(ItemType.movie, 'inception');
-      expect(names(page), ['Inception (2010)', 'Dinner for Schmucks (2010)', 'Inception: The Cobol Job (2010)']);
-      expect((page.total, page.nextOffset, page.items.first.imageUrl), (3, null, 'https://w/i.jpg'));
-      // The name of a director is in none of them.
-      final nolan = await titles.search(ItemType.movie, 'christopher nolan');
-      expect((nolan.items.length, nolan.total, nolan.nextOffset), (4, 5, 20));
+      for (final (text, found) in [
+        ('inception', ['Inception (2010)']),
+        ('Inception movie', ['Inception (2010)']),
+        ('christopher nolan', ['Inception (2010)', 'Tenet (2020)']),
+        ('ddlj', ['Dilwale Dulhania Le Jayenge (1995)']),
+        ('interstellar', <String>[]),
+      ]) {
+        expect(names(await titles.search(ItemType.movie, text)), found, reason: text);
+      }
+      final first = await titles.search(ItemType.movie, 'inception');
+      expect((first.total, first.nextOffset, first.items.single.imageUrl), (1, null, 'https://w/i.jpg'));
+      // Only as long as the last one fits there may be more.
+      expect((await titles.search(ItemType.movie, 'christopher nolan')).nextOffset, 20);
     });
 
     test('looks up the year where there is one', () async {
