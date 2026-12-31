@@ -39,7 +39,8 @@ class _ExportPanelState extends State<_ExportPanel> {
     ('To keep', [ExportFormat.csv, ExportFormat.backup]),
   ];
 
-  ExportFormat _format = ExportFormat.xspf;
+  // Without songs a playlist would be empty.
+  late ExportFormat _format = widget.items.any((i) => i.type == ItemType.song) ? ExportFormat.xspf : ExportFormat.html;
   late String _service = context.app.settings.value.defaultService;
   bool _busy = false;
 
@@ -121,15 +122,15 @@ class _ExportPanelState extends State<_ExportPanel> {
                 [
                   _format.help(service?.name ?? 'music service'),
                   if (empty)
-                    'There are no songs to put in it yet.'
+                    'There ${_format.songsOnly ? 'are no songs' : 'is nothing'} to put in it yet.'
                   else if (left > 0)
-                    'Playlists hold songs only, so ${plural(left, 'album or artist', 'albums and artists')} will be left out.',
+                    'Playlists hold songs only, so ${plural(left, 'other item')} will be left out.',
                 ].join(' '),
                 style: MeloraText.body.copyWith(fontSize: 14.5, color: c.ink2),
               ),
             ),
           ),
-          if (_format.usesService && players.length > 1)
+          if (_format.usesService && players.length > 1 && widget.items.any((i) => i.type.isMusic))
             Labelled(
               'Links go to',
               child: Wrap(

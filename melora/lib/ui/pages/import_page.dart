@@ -26,7 +26,7 @@ import '../widgets/panel.dart';
 import '../widgets/states.dart';
 import 'scan_page.dart';
 
-/// Brings music in from other apps: a link, a list, or a file. Whatever it is,
+/// Brings things in from other apps: a link, a list, or a file. Whatever it is,
 /// the matches can be checked before anything is saved.
 class ImportPage extends StatefulWidget {
   const ImportPage({super.key});
@@ -40,7 +40,7 @@ Future<void> importFile(BuildContext context) async {
   final app = context.app, shell = context.shell;
   try {
     final file = await app.bridge.openFile(
-      kind: 'Song lists',
+      kind: 'Lists',
       extensions: const ['csv', 'txt', 'json', 'zip', 'xml', 'm3u', 'm3u8', 'pls', 'xspf', 'jspf', 'wpl', 'tsv'],
     );
     if (file == null || !context.mounted) return;
@@ -90,7 +90,7 @@ class _ImportPageState extends State<ImportPage> {
     builder: (context, _) {
       final job = _imports.job;
       return MeloraPage(
-        title: job == null ? 'Import' : 'Check the songs',
+        title: job == null ? 'Import' : 'Check the list',
         topRequests: context.shell.topRequests(Section.import),
         slivers: job != null
             ? [ImportReview(job, key: ObjectKey(job))]
@@ -127,13 +127,20 @@ class _ImportPageState extends State<ImportPage> {
     final set = context.app.library.set(settings.value.shareSetId ?? '');
     final count = _text.text.trim().isEmpty ? 0 : _count;
     final isList = count > 0 && !_isLink;
+    final oneTitle = switch (_type) {
+      ItemType.movie => 'One movie per line, with the year if you know it: Dune\u00a0(2021)',
+      ItemType.show => 'One TV show per line, with the year if you know it: Severance\u00a0(2022)',
+      _ => null,
+    };
     return [
       PageSection(
         bottom: 22,
         child: Text(
           phone
-              ? 'Share a song or playlist from any music app and choose Melora. Or start here.'
-              : 'Paste a link to a song or playlist, a list of songs, or drop a file anywhere in this window.',
+              ? 'Share a song or playlist from any music app, or a movie or TV show from IMDb, and choose Melora. '
+                    'Or start here.'
+              : 'Paste a link to a song, playlist, movie or TV show, or a list of them, '
+                    'or drop a file anywhere in this window.',
           style: MeloraText.body.copyWith(fontSize: 16.5, color: c.ink2),
         ),
       ),
@@ -155,7 +162,7 @@ class _ImportPageState extends State<ImportPage> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(
-                    'Playlist mode is on. Songs you share go straight into ${set.name}.',
+                    'Playlist mode is on. What you share goes straight into ${set.name}.',
                     style: MeloraText.body.copyWith(fontSize: 14.5, color: c.ink),
                   ),
                 ),
@@ -187,10 +194,13 @@ class _ImportPageState extends State<ImportPage> {
                 },
                 style: MeloraText.body.copyWith(color: c.ink, height: 1.6),
                 decoration: InputDecoration(
-                  hintText: phone
-                      ? 'Paste a link or a list'
-                      : 'https://open.spotify.com/playlist/…\nor one song per line: Queen - Bohemian Rhapsody',
-                  hintMaxLines: 2,
+                  hintText:
+                      oneTitle ??
+                      (phone
+                          ? 'Paste a link or a list'
+                          : 'https://open.spotify.com/playlist/…\nor one song per line: Queen - Bohemian Rhapsody\n'
+                                'or one movie per line: Dune (2021)'),
+                  hintMaxLines: 3,
                   contentPadding: const EdgeInsets.all(18),
                 ),
               ),
@@ -205,6 +215,7 @@ class _ImportPageState extends State<ImportPage> {
                         child: Wrap(
                           spacing: 14,
                           runSpacing: 12,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Segmented<ItemType>(
                               label: 'What the list holds',
@@ -225,6 +236,8 @@ class _ImportPageState extends State<ImportPage> {
                                     (value: order, label: order.label, count: null, icon: null),
                                 ],
                               ),
+                            // The field is full by now, so its hint can't be seen.
+                            if (oneTitle != null) Text(oneTitle, style: MeloraText.meta.copyWith(color: c.ink3)),
                           ],
                         ),
                       ),
@@ -308,6 +321,12 @@ class _ImportPageState extends State<ImportPage> {
 
 enum _Show { all, check, missing }
 
+/// What to call the rows together: "song", or "item" when they are of several kinds.
+String _wordFor(Iterable<ImportRow> rows) {
+  final types = {for (final row in rows) row.entity?.type ?? row.source.type};
+  return types.length == 1 ? types.single.word : 'item';
+}
+
 /// The matches of an import, to look over and correct before they are saved.
 class ImportReview extends StatefulWidget {
   const ImportReview(this.job, {super.key});
@@ -337,6 +356,7 @@ class _ImportReviewState extends State<ImportReview> {
 
   void _save() {
     final app = context.app, shell = context.shell;
+    final word = _wordFor(_job.ready);
     final result = _job.save(
       app.library,
       tags: parseTags(_tag.text),
@@ -352,12 +372,13 @@ class _ImportReviewState extends State<ImportReview> {
       ..enricher.add(result.keys)
       ..imports.clear();
     final sets = result.sets;
+    final saved = 'Saved ${plural(result.keys.length, word)}';
     shell.say(
-      sets.isEmpty
-          ? 'Saved ${plural(result.keys.length, 'item')}'
-          : sets.length == 1
-          ? 'Saved ${plural(result.keys.length, 'song')} to ${sets.single.name}'
-          : 'Saved ${plural(result.keys.length, 'song')} in ${plural(sets.length, 'set')}',
+      switch (sets) {
+        [] => saved,
+        [final set] => '$saved to ${set.name}',
+        _ => '$saved in ${plural(sets.length, 'set')}',
+      },
       action: 'Show',
       onAction: () => switch (sets.length) {
         0 => shell.openLibrary(const LibraryFilter()),
@@ -430,7 +451,7 @@ class _ImportReviewState extends State<ImportReview> {
     final words = running
         ? 'Looked up $done of $all, about ${_time(_job.secondsLeft)} left'
         : _job.ready.length == all
-        ? 'All ${plural(all, 'song')} ready'
+        ? 'All ${plural(all, _wordFor(_job.rows))} ready'
         : '${_job.ready.length} of $all ready';
     final left = _job.target == null ? null : 'New since last time, for ${_job.target!.name}';
     return Column(
@@ -484,7 +505,7 @@ class _ImportReviewState extends State<ImportReview> {
         if (count(_Show.check) + count(_Show.missing) > 0) ...[
           const SizedBox(height: 16),
           Segmented<_Show>(
-            label: 'Which songs to show',
+            label: 'What to show',
             value: _show,
             onChanged: (show) => setState(() => _show = show),
             options: [
@@ -514,7 +535,7 @@ class _ImportReviewState extends State<ImportReview> {
         children: [
           if (playlists.isNotEmpty && _job.target == null)
             Segmented<bool>(
-              label: 'Where the songs go',
+              label: 'Where they go',
               value: _makeSets,
               onChanged: (make) => setState(() => _makeSets = make),
               options: [
@@ -581,7 +602,14 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final entity = row.entity;
-    final said = row.source.title.isEmpty ? row.source.url ?? '' : row.source.fullName;
+    final source = row.source, type = source.type;
+    // With the year for movies and shows.
+    final said = source.title.isEmpty ? source.url ?? 'Unknown ${type.word}' : source.asEntity().fullName;
+    final about = row.done && entity != null
+        ? [describe(entity), if (entity case Song(:final album?)) album].join(', ')
+        : type.isMusic
+        ? source.credit
+        : source.date ?? '';
     final saved = entity != null && row.done && context.app.library.savedVersionOf(entity) != null;
     final (icon, note, color) = switch (row) {
       ImportRow(done: false) => (null, null, c.ink3),
@@ -589,7 +617,7 @@ class _Row extends StatelessWidget {
       ImportRow(certainty: Certainty.likely) => (LucideIcons.circleHelp, 'Is this “$said”?', c.warn),
       ImportRow(certainty: Certainty.asWritten) => (
         LucideIcons.textQuote,
-        'Not in the music database. ${row.include ? 'Saved as written.' : 'Left out.'}',
+        'Not found. ${row.include ? 'Saved as written.' : 'Left out.'}',
         c.ink3,
       ),
       _ when saved => (LucideIcons.heart, 'Already in your library', c.saved),
@@ -616,15 +644,17 @@ class _Row extends StatelessWidget {
                   duration: context.motion(300),
                   child: row.done && entity != null
                       ? Cover(entity, key: ValueKey(entity.key))
-                      : DecoratedBox(
-                          decoration: BoxDecoration(color: c.raised, borderRadius: BorderRadius.circular(5)),
-                          child: const SizedBox.expand(),
+                      : AspectRatio(
+                          aspectRatio: Cover.ratioOf(type),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(color: c.raised, borderRadius: BorderRadius.circular(5)),
+                          ),
                         ),
                 ),
               ),
               const SizedBox(width: 14),
               // A code from another Melora holds only numbers. The catalog has the names.
-              if (!row.done && said.isEmpty)
+              if (!row.done && source.title.isEmpty && source.url == null)
                 const Expanded(child: LineSkeletons())
               else
                 Expanded(
@@ -632,35 +662,40 @@ class _Row extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        row.done
-                            ? entity?.title ?? said
-                            : row.source.title.isEmpty
+                        row.done && entity != null
+                            ? entity.title
+                            : source.title.isEmpty
                             ? said
-                            : row.source.title,
+                            : source.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: MeloraText.title.copyWith(color: row.done ? c.ink : c.ink2),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        row.done && entity != null
-                            ? [describe(entity), if (entity case Song(:final album?)) album].join(', ')
-                            : row.source.credit,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: MeloraText.meta.copyWith(color: c.ink3),
-                      ),
+                      if (about.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            about,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: MeloraText.meta.copyWith(color: c.ink3),
+                          ),
+                        ),
                       if (note != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(icon, size: 13, color: color),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 1.5),
+                                child: Icon(icon, size: 13, color: color),
+                              ),
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
                                   note,
-                                  maxLines: 1,
+                                  maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: MeloraText.meta.copyWith(fontSize: 12.5, color: c.ink2),
                                 ),

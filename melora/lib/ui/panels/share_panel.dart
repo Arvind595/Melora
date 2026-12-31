@@ -19,11 +19,11 @@ import '../widgets/crate_art.dart';
 import '../widgets/panel.dart';
 import '../widgets/qr_art.dart';
 
-/// Shows a code to scan for a song, album or artist.
+/// Shows a code to scan for a single item.
 Future<void> shareEntity(BuildContext context, MusicEntity entity) =>
     showPanel<void>(context, maxWidth: 440, builder: (_) => _SharePanel(entity: entity));
 
-/// The same for a set. The songs are in the code itself.
+/// The same for a set. What it holds is in the code itself.
 Future<void> shareSet(BuildContext context, MusicSet set, List<LibraryItem> items) => showPanel<void>(
   context,
   maxWidth: 440,
@@ -56,12 +56,28 @@ class _SharePanelState extends State<_SharePanel> {
 
   bool get _isLibrary => widget.entity == null && widget.set == null;
 
+  late final MusicEntity? _best = switch (widget.entity) {
+    final entity? => context.app.library.savedVersionOf(entity)?.entity ?? entity,
+    null => null,
+  };
+
   /// Where the code of a single item can lead. Melora understands all of them.
+  /// Empty when it has no page anywhere, and the code has to say it all.
   List<_Target> _findTargets() {
-    final entity = widget.entity;
-    if (entity == null) return const [];
+    final best = _best;
+    if (best == null) return const [];
+    if (best is ScreenTitle) {
+      if (best.manual) return const [];
+      return [
+        for (final MapEntry(key: db, value: number) in best.numbers.entries)
+          (
+            label: db.label,
+            service: titleServices.where((s) => s.id == db.name).firstOrNull,
+            text: db.pageOf(best.type, number),
+          ),
+      ]..sort((a, b) => a.text == best.pageUrl ? -1 : (b.text == best.pageUrl ? 1 : 0));
+    }
     final prefs = context.app.settings.value.links;
-    final best = context.app.library.savedVersionOf(entity)?.entity ?? entity;
     final exact = [
       for (final link in linksFor(best, prefs, players: true))
         if (link.exact) (label: link.service.name, service: link.service, text: link.url),
@@ -69,17 +85,11 @@ class _SharePanelState extends State<_SharePanel> {
     return [
       for (final one in exact) (label: one.label, service: one.service, text: one.text),
       if (!best.manual) (label: 'MusicBrainz', service: null, text: best.pageUrl),
-      if (best.manual && exact.isEmpty)
-        (
-          label: 'Melora',
-          service: null,
-          text: ShareCode.single(SharedMusic(title: best.title, items: [SharedItem(best)]).pack())!,
-        ),
     ];
   }
 
   Uint8List _pack() {
-    if (widget.entity != null) return Uint8List(0);
+    if (_best case final best?) return SharedMusic(title: best.title, items: [SharedItem(best)]).pack();
     final library = context.app.library;
     final set = widget.set;
     return (set != null
@@ -89,7 +99,7 @@ class _SharePanelState extends State<_SharePanel> {
   }
 
   /// Null when it takes more than one code.
-  String? get _text => widget.entity != null ? _targets[_target].text : ShareCode.single(_packed);
+  String? get _text => _targets.isEmpty ? ShareCode.single(_packed) : _targets[_target].text;
 
   Future<Uint8List> _picture() async {
     final boundary = _poster.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -123,17 +133,9 @@ class _SharePanelState extends State<_SharePanel> {
     final tooMuch = stream != null && stream.pieces > CodeStream.most;
     final entity = widget.entity;
     return PanelBody(
-      title: entity != null
-          ? 'Share ${entity.type.one.toLowerCase()}'
-          : (_isLibrary ? 'Share your library' : 'Share set'),
+      title: entity != null ? 'Share ${entity.type.word}' : (_isLibrary ? 'Share your library' : 'Share set'),
       actions: [
         if (text != null) ...[
-          if (entity != null && !_targets[_target].text.startsWith(meloraWeb))
-            MeloraButton(
-              'Copy link',
-              icon: LucideIcons.link,
-              onPressed: () => context.copyText(_targets[_target].text, 'Link copied'),
-            ),
           MeloraButton(
             'Save picture',
             icon: LucideIcons.download,
@@ -169,9 +171,17 @@ class _SharePanelState extends State<_SharePanel> {
                     : _Moving(stream!),
               ),
             ),
-          if (_targets.length > 1)
+          if (_targets.isNotEmpty)
             Labelled(
               'The code opens in',
+              // A third button below would leave no room for the words on a phone.
+              trailing: MeloraButton(
+                'Copy link',
+                icon: LucideIcons.link,
+                small: true,
+                kind: ButtonKind.ghost,
+                onPressed: () => context.copyText(_targets[_target].text, 'Link copied'),
+              ),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -210,9 +220,10 @@ class _SharePanelState extends State<_SharePanel> {
                   ? 'Choose Scan in Melora on the other device and hold it still. It takes about '
                         '${plural((stream.pieces * 1.3 / _Moving.perSecond).ceil().clamp(2, 999), 'second')}, '
                         'and it doesn’t matter if some codes are missed.'
-                  : entity != null
-                  ? 'Any camera opens this in the app. In Melora, choose Scan to save it.'
-                  : 'Choose Scan in Melora on the other device. The songs are in the code itself.',
+                  : _targets.isEmpty
+                  ? 'Choose Scan in Melora on the other device. Everything is in the code itself.'
+                  : 'Any camera opens ${_targets[_target].service?.isPlayer ?? false ? 'this in the app' : 'its page'}. '
+                        'In Melora, choose Scan to save it.',
               style: MeloraText.meta.copyWith(color: c.ink3, height: 1.45),
             ),
         ],
@@ -256,11 +267,11 @@ class _Poster extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  SizedBox.square(
-                    dimension: 68,
+                  SizedBox(
+                    width: 68,
                     child: set != null
                         ? CrateArt(color: Color(set.color), items: items)
-                        : (lead == null ? null : Cover(lead)),
+                        : (lead == null ? null : Cover(lead, full: true)),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

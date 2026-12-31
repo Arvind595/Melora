@@ -22,8 +22,8 @@ import '../widgets/menu.dart';
 import '../widgets/panel.dart';
 import 'set_form.dart';
 
-/// Takes in something shared from another app. A song goes straight into a set
-/// when one was picked in the share sheet, or when the user turned that on.
+/// Takes in something shared from another app. A song or movie goes straight into
+/// a set when one was picked in the share sheet, or when the user turned that on.
 /// Everything else is shown first.
 Future<void> receiveShared(BuildContext context, String text, {String? subject, String? setId}) async {
   final app = context.app, shell = context.shell;
@@ -228,14 +228,14 @@ class _IncomingPanelState extends State<_IncomingPanel> {
       alignment: Alignment.topCenter,
       child: _problem != null
           ? PanelBody(
-              title: 'Couldn’t read that link',
+              title: list == null ? 'Couldn’t read that link' : 'Couldn’t look it up',
               actions: [MeloraButton('Close', onPressed: () => Navigator.of(context).pop())],
               child: Text(_problem!, style: MeloraText.body.copyWith(color: context.colors.ink2)),
             )
           : list != null && list.isPlaylist
           ? _playlist(context, list)
           : row != null
-          ? _song(context, row)
+          ? _single(context, row)
           : PanelBody(
               title: 'From $_from',
               child: Row(
@@ -283,7 +283,7 @@ class _IncomingPanelState extends State<_IncomingPanel> {
     );
   }
 
-  Widget _song(BuildContext context, ImportRow row) {
+  Widget _single(BuildContext context, ImportRow row) {
     final c = context.colors;
     final library = context.app.library;
     final entity = row.entity!;
@@ -318,7 +318,7 @@ class _IncomingPanelState extends State<_IncomingPanel> {
         children: [
           Row(
             children: [
-              SizedBox.square(dimension: 84, child: Cover(entity)),
+              SizedBox(width: 84, child: Cover(entity, full: true)),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
