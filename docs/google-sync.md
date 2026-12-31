@@ -77,7 +77,8 @@ On Windows the browser opens for signing in. On Android you pick one of the phon
 - Each device writes its own file into the folder and reads those of the others, so two devices never overwrite each other.
 - Changes go up a few seconds after you make them. Melora looks for those of other devices when it opens, when you come back to it, and every few minutes while it is open.
 - Without a connection everything keeps working. Changes wait.
-- What syncs: songs, albums, artists, sets, ratings, tags, notes, links, and your music services. How the app looks stays with each device.
+- What syncs: songs, albums, artists, movies, TV shows, what you watched or want to watch, sets, ratings, tags, notes, links, and your music services. How the app looks stays with each device, and so do your keys for TMDB and OMDb.
+- Melora 1.0 doesn't know movies and TV shows. It leaves them alone, and they appear once it is updated.
 - On Windows the sign-in is stored so that only your Windows user can read it. On Android the system keeps it.
 - Signing out leaves the library on the device. **Delete cloud copy** in the account panel removes the copy in Drive. You can also do that in Drive under **Settings → Manage apps**.
 

@@ -44,6 +44,12 @@ const _wanted = [
   (ItemType.album, 'Roja', 'A.R. Rahman'),
   (ItemType.song, 'Jóga', 'Björk'),
   (ItemType.artist, 'Radiohead', null),
+  (ItemType.movie, '3 Idiots', null),
+  (ItemType.show, 'Breaking Bad', null),
+  (ItemType.movie, 'Spirited Away', null),
+  (ItemType.show, 'Planet Earth', null),
+  (ItemType.movie, 'Interstellar', null),
+  (ItemType.show, 'Sacred Games', null),
 ];
 const _tags = [
   ['road trip'],
@@ -78,6 +84,12 @@ void main() => test('sample library', () async {
           tags: type == ItemType.artist ? const [] : _tags[i % _tags.length],
           rating: const [5, 4, 0, 5, 3, 0, 4][i % 7],
           notes: _notes[title] ?? '',
+          watch: switch (title) {
+            '3 Idiots' || 'Planet Earth' => const Watch(on: '2026-11-02'),
+            'Breaking Bad' => const Watch(episodes: {'1x1': true, '1x2': true}),
+            'Interstellar' || 'Sacred Games' => const Watch(wanted: true),
+            _ => const Watch(),
+          },
         ),
       );
     } on CatalogException catch (error) {
