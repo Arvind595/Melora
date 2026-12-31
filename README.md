@@ -9,7 +9,7 @@ Melora keeps the songs, albums and artists you love in one library, on Android a
 - **Find.** Search [MusicBrainz](https://musicbrainz.org/) for songs, albums and artists, with track lists, credits, popular songs and short summaries. Anything missing can be added by hand.
 - **Watch.** Movies and TV shows are in the same library, with their cast, seasons and episodes. Mark them as **Want to watch** or **Watched**, tick off episodes as you go, and look up on JustWatch where to stream them. This needs no account and no key. [Free keys of your own](#keys-for-tmdb-and-omdb) add more titles, posters and scores.
 - **Keep.** Rate, tag and write notes. Sort what you keep into sets for a mood, a trip or a person. See the library as a grid, a list or a shelf of records.
-- **Bring over.** Share a song or playlist from Spotify, Apple Music, YouTube, SoundCloud, TIDAL and others to Melora, paste a link or a list, or open an exported file (CSV, text, M3U, PLS, XSPF, iTunes XML, Spotify's data export). Links to movies and TV shows at IMDb, TMDB and TVmaze work too, and so do lists of titles. In playlist mode, shared songs go straight into a set.
+- **Bring over.** Share a song or playlist from Spotify, Apple Music, YouTube, SoundCloud, TIDAL and others to Melora, paste a link or a list, or open an exported file (CSV, text, M3U, PLS, XSPF, iTunes XML, Spotify's data export). Links to movies and TV shows at IMDb, TMDB and TVmaze work too, and so do lists of titles, such as one exported from IMDb. In playlist mode, shared songs go straight into a set.
 - **Open.** One press plays a song in Spotify, YouTube Music, Apple Music, JioSaavn, Gaana and more, or in a service you add.
 - **Pass on.** Songs, movies, sets and whole libraries become QR codes. Melora scans them with the camera, along with codes that hold a link to another music app. Nothing is uploaded: sets and libraries are inside the code. Melora 1.0 can't read the code of a set or library with movies or TV shows in it, so both devices need a newer version for those.
 - **Sync.** Sign in with Google and the phone and the PC show the same library, through a hidden folder in your own Google Drive. See [Google sync](docs/google-sync.md).
@@ -70,7 +70,7 @@ The new Android app has the same name and key as the native one before it (0.2.0
 
 This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
 
-Melora asks one after the other until it has an answer: TMDB, OMDb and Wikipedia for a movie, and TVmaze before them for a TV show. It leaves out those you have no key for, and those that can't be reached.
+Melora asks one after the other until it has an answer: TVmaze, TMDB, OMDb and Wikipedia for a TV show, and TMDB, OMDb and Wikipedia for a movie. An IMDb number can be either, so TVmaze is asked last about a movie that has one. Melora leaves out databases you have no key for, and those that can't be reached.
 
 Links to playlists are read from the public page of the service. Spotify shows the first 100 songs there. For a longer playlist, open it in Spotify on a PC, press `Ctrl A` and `Ctrl C`, then `Ctrl V` in Melora.
 
