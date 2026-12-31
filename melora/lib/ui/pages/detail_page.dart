@@ -881,11 +881,7 @@ class FactsCard extends StatelessWidget {
               for (final link in web.take(14))
                 MeloraChip(link.label, icon: LucideIcons.externalLink, onTap: () => context.openWeb(link.url)),
               if (!entity.manual)
-                MeloraChip(
-                  'MusicBrainz',
-                  icon: LucideIcons.externalLink,
-                  onTap: () => context.openWeb(entity.musicBrainzUrl),
-                ),
+                MeloraChip('MusicBrainz', icon: LucideIcons.externalLink, onTap: () => context.openWeb(entity.pageUrl)),
             ],
           ),
         ],

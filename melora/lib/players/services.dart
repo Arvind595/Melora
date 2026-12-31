@@ -47,9 +47,9 @@ class MusicService {
 String _q(String value) => Uri.encodeComponent(value);
 
 String _byType(ItemType type, String song, String album, String artist) => switch (type) {
-  ItemType.song => song,
   ItemType.album => album,
   ItemType.artist => artist,
+  _ => song,
 };
 
 const _amazonHosts = {
@@ -192,6 +192,75 @@ final List<MusicService> builtInServices = [
   ),
 ];
 
+/// JustWatch translates its addresses. Countries it has no page for get the one
+/// of the United States, which still finds everything.
+String _justWatch(String region) => switch (region) {
+  'gb' => 'uk/search',
+  'de' || 'at' || 'ch' => '$region/Suche',
+  'fr' || 'be' => '$region/recherche',
+  'es' || 'mx' || 'ar' || 'cl' || 'co' || 'pe' || 've' || 'ec' || 'uy' => '$region/buscar',
+  'br' || 'pt' => '$region/busca',
+  'it' => 'it/cerca',
+  'tr' => 'tr/arama',
+  'fi' => 'fi/etsi',
+  'ee' => 'ee/otsing',
+  'jp' => 'jp/検索',
+  'kr' => 'kr/검색',
+  _ when _plainJustWatch.contains(region) => '$region/search',
+  _ => 'us/search',
+};
+
+const _plainJustWatch = {
+  ...{'ae', 'au', 'bg', 'ca', 'dk', 'eg', 'fj', 'gh', 'gr', 'hk', 'id', 'ie', 'il', 'in', 'ke', 'kw', 'lt', 'lv'},
+  ...{'my', 'ng', 'nl', 'no', 'nz', 'om', 'ph', 'pk', 'pl', 'qa', 'ro', 'sa', 'se', 'sg', 'th', 'tw', 'za'},
+};
+
+/// Where movies and shows open. JustWatch tells which apps have them. The sites
+/// after it are the databases, whose ids are those of [TitleDb].
+final List<MusicService> titleServices = [
+  MusicService(
+    id: 'justwatch',
+    name: 'JustWatch',
+    short: 'JW',
+    color: 0xfffbc500,
+    androidPackage: 'com.justwatch.justwatch',
+    search: (q, _, region) => 'https://www.justwatch.com/${_justWatch(region)}?q=${_q(q)}',
+  ),
+  MusicService(
+    id: 'trailer',
+    name: 'Trailer on YouTube',
+    short: 'YT',
+    color: 0xffe62117,
+    androidPackage: 'com.google.android.youtube',
+    search: (q, _, _) => 'https://www.youtube.com/results?search_query=${_q('$q trailer')}',
+  ),
+  MusicService(
+    id: 'imdb',
+    name: 'IMDb',
+    short: 'IM',
+    color: 0xfff5c518,
+    isPlayer: false,
+    androidPackage: 'com.imdb.mobile',
+    search: (q, _, _) => 'https://www.imdb.com/find/?q=${_q(q)}',
+  ),
+  MusicService(
+    id: 'tmdb',
+    name: 'TMDB',
+    short: 'TM',
+    color: 0xff01b4e4,
+    isPlayer: false,
+    search: (q, type, _) => 'https://www.themoviedb.org/search/${type.id}?query=${_q(q)}',
+  ),
+  MusicService(
+    id: 'tvmaze',
+    name: 'TVmaze',
+    short: 'TV',
+    color: 0xff3c948b,
+    isPlayer: false,
+    search: (q, _, _) => 'https://www.tvmaze.com/search?q=${_q(q)}',
+  ),
+];
+
 final Map<String, MusicService> _byId = {for (final s in builtInServices) s.id: s};
 
 MusicService? builtInService(String id) => _byId[id];
@@ -280,9 +349,13 @@ class ServiceLink {
   final String? appUri;
 }
 
-/// The words sent to a service's search: "Title Artist", or the artist's name.
-String searchTermFor(MusicEntity entity) =>
-    entity.type == ItemType.artist ? entity.title : '${entity.title} ${_mainArtist(entity)}'.trim();
+/// The words sent to a service's search: "Title Artist", the artist's name, or
+/// a movie with its year.
+String searchTermFor(MusicEntity entity) => switch (entity) {
+  Artist() => entity.title,
+  ScreenTitle() => '${entity.title} ${entity.year ?? ''}'.trim(),
+  _ => '${entity.title} ${_mainArtist(entity)}'.trim(),
+};
 
 String _mainArtist(MusicEntity entity) => entity.artists.firstOrNull?.name ?? entity.credit;
 
@@ -308,7 +381,14 @@ ServiceLink linkFor(MusicService service, MusicEntity entity, String region) {
 }
 
 List<ServiceLink> linksFor(MusicEntity entity, LinkPreferences prefs, {required bool players}) => [
-  for (final service in prefs.enabled(players: players)) linkFor(service, entity, prefs.region),
+  if (entity is ScreenTitle)
+    for (final service in titleServices)
+      if (service.isPlayer == players)
+        // A database that doesn't know it is no use. IMDb knows nearly all.
+        if (players || service.id == 'imdb' || entity.links.containsKey(service.id))
+          linkFor(service, entity, prefs.region),
+  if (entity is! ScreenTitle)
+    for (final service in prefs.enabled(players: players)) linkFor(service, entity, prefs.region),
 ];
 
 /// Where the main Open button goes: the default service, or the first enabled one.

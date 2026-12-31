@@ -3,7 +3,7 @@ import '../models/music.dart';
 
 /// Builds MusicBrainz (Lucene) queries from what the user typed.
 class SearchQuery {
-  const SearchQuery(this.text, {this.simple = false, this.title, this.artist});
+  const SearchQuery(this.text, {this.simple = false, this.title, this.artist, this.source});
 
   final String text;
 
@@ -13,6 +13,9 @@ class SearchQuery {
 
   /// How "Artist - Title" input was understood, to tell the user.
   final String? title, artist;
+
+  /// Which database of movies and shows answered. The next page comes from there too.
+  final String? source;
 }
 
 final _special = RegExp(r'[+\-&|!(){}\[\]^"~*?:\\/]');

@@ -68,7 +68,7 @@ class _SharePanelState extends State<_SharePanel> {
     ]..sort((a, b) => a.service.id == prefs.defaultService ? -1 : (b.service.id == prefs.defaultService ? 1 : 0));
     return [
       for (final one in exact) (label: one.label, service: one.service, text: one.text),
-      if (!best.manual) (label: 'MusicBrainz', service: null, text: best.musicBrainzUrl),
+      if (!best.manual) (label: 'MusicBrainz', service: null, text: best.pageUrl),
       if (best.manual && exact.isEmpty)
         (
           label: 'Melora',

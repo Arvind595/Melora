@@ -8,6 +8,7 @@ import '../pages/album_page.dart';
 import '../pages/artist_page.dart';
 import '../pages/set_page.dart';
 import '../pages/song_page.dart';
+import '../pages/title_page.dart';
 import '../theme/ambience.dart';
 import 'catalog_search.dart';
 import 'page_route.dart';
@@ -176,6 +177,7 @@ class ShellController extends ChangeNotifier {
     Song() => SongPage(song: entity, heroTag: heroTag),
     Album() => AlbumPage(album: entity, heroTag: heroTag),
     Artist() => ArtistPage(artist: entity, heroTag: heroTag),
+    ScreenTitle() => TitlePage(title: entity, heroTag: heroTag),
   });
 
   void openArtist(ArtistRef artist) => openEntity(Artist(mbid: artist.id, title: artist.name));

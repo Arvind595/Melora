@@ -36,9 +36,13 @@ class _Job {
 /// Cancelled tasks leave the queue without using up a turn. Higher priorities
 /// run first; background work uses negative ones.
 class RequestQueue {
-  RequestQueue(this.interval, {DateTime Function()? now}) : _now = now ?? DateTime.now;
+  RequestQueue(this.interval, {this.source = 'The music database', DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   final Duration interval;
+
+  /// Who is asked, for telling the user when it doesn't work.
+  final String source;
   final DateTime Function() _now;
 
   final _jobs = <_Job>[];

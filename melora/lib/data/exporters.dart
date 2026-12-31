@@ -87,7 +87,7 @@ class Exporter {
     for (final link in links) {
       if (link.service.id == serviceId) return link.url;
     }
-    return links.firstOrNull?.url ?? entity.musicBrainzUrl;
+    return links.firstOrNull?.url ?? entity.pageUrl;
   }
 
   String _m3u() {
@@ -115,7 +115,7 @@ class Exporter {
       out
         ..writeln('    <track>')
         ..writeln('      <location>${escapeXml(_url(song))}</location>');
-      if (!song.manual) out.writeln('      <identifier>${escapeXml(song.musicBrainzUrl)}</identifier>');
+      if (!song.manual) out.writeln('      <identifier>${escapeXml(song.pageUrl)}</identifier>');
       out
         ..writeln('      <title>${escapeXml(song.title)}</title>')
         ..writeln('      <creator>${escapeXml(song.credit)}</creator>');
@@ -142,7 +142,7 @@ class Exporter {
                 'creator': song.credit,
                 'album': ?song.album,
                 'duration': ?song.lengthMs,
-                if (!song.manual) 'identifier': [song.musicBrainzUrl],
+                if (!song.manual) 'identifier': [song.pageUrl],
               },
           ],
         },
@@ -182,7 +182,7 @@ class Exporter {
         entity.genres.join('; '),
         item.notes,
         DateTime.fromMillisecondsSinceEpoch(item.addedAt).toUtc().toIso8601String().split('T').first,
-        entity.manual ? '' : entity.musicBrainzUrl,
+        entity.manual ? '' : entity.pageUrl,
       ];
     });
     // The mark at the start makes Excel read the file as UTF-8.

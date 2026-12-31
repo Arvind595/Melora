@@ -81,7 +81,13 @@ class SharedMusic {
 
   // ----------------------------------------------------------------- packing
 
-  static const _letter = {ItemType.song: 'r', ItemType.album: 'g', ItemType.artist: 'a'};
+  static const _letter = {
+    ItemType.song: 'r',
+    ItemType.album: 'g',
+    ItemType.artist: 'a',
+    ItemType.movie: 'f',
+    ItemType.show: 't',
+  };
 
   /// Small enough for a QR code: two bytes for the length of the first part,
   /// that part as compressed JSON, and then the ids of everything the catalog

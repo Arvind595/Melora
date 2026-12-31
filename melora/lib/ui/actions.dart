@@ -147,10 +147,8 @@ String describe(MusicEntity entity) => switch (entity) {
 
 String describeCount(Iterable<LibraryItem> items) {
   int count(ItemType type) => items.where((i) => i.type == type).length;
-  final songs = count(ItemType.song), albums = count(ItemType.album), artists = count(ItemType.artist);
   return joinList([
-    if (songs > 0) plural(songs, 'song'),
-    if (albums > 0) plural(albums, 'album'),
-    if (artists > 0) plural(artists, 'artist'),
+    for (final type in ItemType.values)
+      if (count(type) > 0) plural(count(type), type.word),
   ]);
 }

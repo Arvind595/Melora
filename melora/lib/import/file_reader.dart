@@ -105,6 +105,9 @@ class FileReader {
 
   // ------------------------------------------------------------------ lines
 
+  /// "Dune (2021)".
+  static final _yearBehind = RegExp(r'\s*\((\d{4})\)$');
+
   /// One song per line, as text or as links. Selecting songs in Spotify on a
   /// computer and copying them gives such a list of links.
   DescribedList fromLines(String text, {String? title, ItemType type = ItemType.song}) {
@@ -112,8 +115,17 @@ class FileReader {
     final words = <String>[];
     void flush() {
       if (words.isEmpty) return;
-      for (final line in parseImportText(words.join('\n'), order: type == ItemType.artist ? null : order)) {
-        items.add(Described(type: type, title: line.title, artists: [?line.artist], raw: line.raw));
+      for (final line in parseImportText(words.join('\n'), order: type.hasCredit ? order : null)) {
+        final year = type.isMusic ? null : _yearBehind.firstMatch(line.title);
+        items.add(
+          Described(
+            type: type,
+            title: line.title.substring(0, year?.start),
+            date: year?[1],
+            artists: [?line.artist],
+            raw: line.raw,
+          ),
+        );
       }
       words.clear();
     }

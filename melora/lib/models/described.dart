@@ -3,8 +3,8 @@ import '../core/text.dart';
 import '../players/services.dart' show serviceIdForUrl;
 import 'music.dart';
 
-/// A song, album or artist the way another app or a file describes it. The more
-/// of it is known, the surer Melora finds the same thing in the catalog.
+/// A song, album, artist, movie or show the way another app or a file describes
+/// it. The more of it is known, the surer Melora finds the same in the catalog.
 class Described {
   const Described({
     required this.title,
@@ -38,7 +38,7 @@ class Described {
   /// The code a recording has everywhere.
   final String? isrc;
 
-  /// Set when it comes from MusicBrainz itself.
+  /// Set when it comes from the catalog itself.
   final String? mbid;
 
   /// Where it is in the app it comes from.
@@ -75,6 +75,18 @@ class Described {
       ),
       ItemType.album => Album(mbid: id, title: title, credit: credit, date: date, links: links, manual: true),
       ItemType.artist => Artist(mbid: id, title: title, links: links, manual: true),
+      ItemType.movie || ItemType.show => ScreenTitle(
+        type: type,
+        mbid: id,
+        title: title,
+        credit: credit,
+        date: date,
+        minutes: switch (lengthMs) {
+          final ms? => ms ~/ 60000,
+          null => null,
+        },
+        manual: true,
+      ),
     };
   }
 }

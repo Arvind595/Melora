@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../catalog/api_client.dart' show catalogMessage;
 import '../../catalog/request_queue.dart';
 import '../../core/format.dart';
 import '../../import/import_job.dart';
@@ -75,7 +76,7 @@ Future<void> receiveShared(BuildContext context, String text, {String? subject, 
       onAction: added ? () => app.library.removeFromSet(set.id, [saved.key]) : () => shell.openSet(set.id),
     );
   } on Object catch (error) {
-    shell.say(error is LinkException ? error.message : 'That didn’t work. Try sharing it again.', isError: true);
+    shell.say(error is LinkException ? error.message : catalogMessage(error), isError: true);
   }
 }
 
@@ -116,7 +117,7 @@ class _MusicPanel extends StatelessWidget {
           Text(
             [
               for (final type in ItemType.values)
-                if (count(type) > 0) plural(count(type), type.one.toLowerCase()),
+                if (count(type) > 0) plural(count(type), type.word),
               if (music.sets.isNotEmpty) plural(music.sets.length, 'set'),
             ].join(', '),
             style: MeloraText.body.copyWith(color: c.ink),
@@ -181,11 +182,11 @@ class _IncomingPanelState extends State<_IncomingPanel> {
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        if (_list case final list? when !list.isPlaylist) {
+        if (_list case final list? when !list.isPlaylist && list.items.first.title.isNotEmpty) {
           // The catalog can't be reached, but what the app said is enough.
           _row = ImportRow(list.items.first, list)..done = true;
         } else {
-          _problem = error is LinkException ? error.message : 'That didn’t work. Check your connection and try again.';
+          _problem = error is LinkException ? error.message : catalogMessage(error);
         }
       });
     }
@@ -243,7 +244,9 @@ class _IncomingPanelState extends State<_IncomingPanel> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(
-                      list == null ? 'Reading the link' : 'Looking up ${list.items.first.fullName}',
+                      list == null || list.items.first.title.isEmpty
+                          ? 'Reading the link'
+                          : 'Looking up ${list.items.first.fullName}',
                       style: MeloraText.body.copyWith(color: context.colors.ink2),
                     ),
                   ),
@@ -389,7 +392,7 @@ class _IncomingPanelState extends State<_IncomingPanel> {
                                 Text('Playlist mode', style: MeloraText.title.copyWith(color: c.ink)),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Songs you share next go straight into ${library.set(_sets.first)?.name}.',
+                                  'What you share next goes straight into ${library.set(_sets.first)?.name}.',
                                   style: MeloraText.meta.copyWith(color: c.ink3, height: 1.4),
                                 ),
                               ],

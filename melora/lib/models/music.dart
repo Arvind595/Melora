@@ -1,17 +1,31 @@
 import '../core/json.dart';
+import 'title_ids.dart';
 
 /// The app's data model, shared by catalog results and the saved library.
 
 enum ItemType {
   song('recording', 'Song', 'Songs'),
   album('release-group', 'Album', 'Albums'),
-  artist('artist', 'Artist', 'Artists');
+  artist('artist', 'Artist', 'Artists'),
+  movie('movie', 'Movie', 'Movies'),
+  show('tv', 'TV show', 'TV shows');
 
   const ItemType(this.id, this.one, this.many);
 
-  /// MusicBrainz' name for this kind of thing. Also used in item keys.
+  /// MusicBrainz' name for this kind of thing, or TMDB's. Also used in item keys.
   final String id;
   final String one, many;
+
+  static const music = [song, album, artist];
+
+  bool get isMusic => this != movie && this != show;
+
+  /// Whether lists name an artist along with it.
+  bool get hasCredit => this == song || this == album;
+
+  /// For the middle of a sentence: "song", "TV show".
+  String get word => this == show ? one : one.toLowerCase();
+  String get words => this == show ? many : many.toLowerCase();
 
   static ItemType? parse(Object? value) {
     for (final type in values) {
@@ -33,7 +47,8 @@ class ArtistRef {
   ];
 }
 
-/// Something in the music catalog: a [Song], an [Album] or an [Artist].
+/// Something in the catalog: a [Song], an [Album], an [Artist], or a movie or
+/// show, which is a [ScreenTitle].
 sealed class MusicEntity {
   const MusicEntity({
     required this.mbid,
@@ -44,13 +59,14 @@ sealed class MusicEntity {
     this.manual = false,
   });
 
-  /// MusicBrainz id, or a UUID of our own for what the catalog doesn't have.
+  /// MusicBrainz id, one made by [TitleDb], or a UUID of our own for what the
+  /// catalog doesn't have.
   final String mbid;
   final String title;
   final String? disambiguation;
   final List<String> genres;
 
-  /// Exact links to this item found on MusicBrainz, by service id.
+  /// Exact links to this item found in the catalog, by service id.
   final Map<String, String> links;
 
   /// Added by hand or from another app, and not in the catalog.
@@ -58,7 +74,8 @@ sealed class MusicEntity {
 
   ItemType get type;
 
-  /// Who it is credited to. Empty for artists.
+  /// Who it is credited to: the artist, the director of a movie, or the channel
+  /// of a show. Empty for artists.
   String get credit => '';
   List<ArtistRef> get artists => const [];
 
@@ -69,7 +86,11 @@ sealed class MusicEntity {
 
   String get key => '${type.id}:$mbid';
 
-  String get musicBrainzUrl => 'https://musicbrainz.org/${type.id}/$mbid';
+  /// Its page in the database it comes from.
+  String get pageUrl => 'https://musicbrainz.org/${type.id}/$mbid';
+
+  /// Whether it is time to look it up again.
+  bool isStale(DateTime now) => false;
 
   /// "Artist - Title", or the artist's name.
   String get fullName => credit.isEmpty ? title : '$credit - $title';
@@ -163,6 +184,25 @@ sealed class MusicEntity {
           end: asText(life?['end']),
           ended: life?['ended'] == true,
           imageUrl: image != null && isWebUrl(image) ? image : null,
+        );
+      case ItemType.movie || ItemType.show:
+        final image = asString(json['imageUrl']);
+        return ScreenTitle(
+          type: type,
+          mbid: mbid,
+          title: title,
+          disambiguation: disambiguation,
+          genres: genres,
+          links: links,
+          manual: manual,
+          credit: asString(json['artistCredit']) ?? '',
+          date: asText(json['date']),
+          imageUrl: image != null && isWebUrl(image) ? image : null,
+          minutes: switch (asInt(json['minutes'])) {
+            final minutes? when minutes > 0 => minutes,
+            _ => null,
+          },
+          checked: isoDay(json['checked']),
         );
     }
   }
@@ -423,6 +463,152 @@ class Artist extends MusicEntity {
   };
 }
 
+/// A movie or a TV show.
+class ScreenTitle extends MusicEntity {
+  const ScreenTitle({
+    required this.type,
+    required super.mbid,
+    required super.title,
+    super.disambiguation,
+    super.genres,
+    super.links,
+    super.manual,
+    this.credit = '',
+    this.date,
+    this.imageUrl,
+    this.minutes,
+    this.checked,
+  });
+
+  @override
+  final ItemType type;
+  @override
+  final String credit;
+  @override
+  final String? date;
+
+  /// The poster.
+  final String? imageUrl;
+
+  /// How long the movie, or usually an episode, is.
+  final int? minutes;
+
+  /// The day this was last heard from a database.
+  final String? checked;
+
+  /// "Dune (2021)": many share a name.
+  @override
+  String get fullName => year == null ? title : '$title ($year)';
+
+  @override
+  String get pageUrl => switch (TitleDb.ofId(mbid)) {
+    (:final db, :final number) => db.pageOf(type, number),
+    null => links.values.firstOrNull ?? '',
+  };
+
+  /// Its number in every database that is known to have it.
+  Map<TitleDb, int> get numbers => {
+    for (final link in links.values)
+      if (TitleDb.ofPage(link) case (:final db, :final number, type: _)?) db: number,
+    if (TitleDb.ofId(mbid) case (:final db, :final number)?) db: number,
+  };
+
+  /// TMDB lets apps keep what it says for six months. This asks again before.
+  static const keepFor = Duration(days: 150);
+
+  @override
+  bool isStale(DateTime now) => !manual && (checked == null || now.difference(DateTime.parse(checked!)) > keepFor);
+
+  @override
+  ScreenTitle withLinks(Map<String, String> links) => copyWith(links: links);
+
+  ScreenTitle copyWith({ItemType? type, String? mbid, Map<String, String>? links}) => ScreenTitle(
+    type: type ?? this.type,
+    mbid: mbid ?? this.mbid,
+    title: title,
+    disambiguation: disambiguation,
+    genres: genres,
+    links: links ?? this.links,
+    manual: manual,
+    credit: credit,
+    date: date,
+    imageUrl: imageUrl,
+    minutes: minutes,
+    checked: checked,
+  );
+
+  @override
+  Map<String, Object?> toJson() => {
+    ...super.toJson(),
+    'artistCredit': credit,
+    'date': ?date,
+    'imageUrl': ?imageUrl,
+    'minutes': ?minutes,
+    'checked': ?checked,
+  };
+}
+
+/// [value] when it is a day such as "2026-12-31".
+String? isoDay(Object? value) =>
+    value is String && RegExp(r'^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$').hasMatch(value) ? value : null;
+
+String dayOf(DateTime time) => time.toIso8601String().substring(0, 10);
+
+/// What the user has seen of a movie or a show, and wants to see.
+class Watch {
+  const Watch({this.wanted = false, this.on, this.episodes = const {}});
+
+  /// On the list of what to watch.
+  final bool wanted;
+
+  /// The day it was marked as watched, such as "2026-12-31".
+  final String? on;
+
+  /// Episodes that were ticked or unticked one by one, by [Episode.id].
+  final Map<String, bool> episodes;
+
+  bool get isEmpty => !wanted && on == null && episodes.isEmpty;
+
+  /// Whether an episode has been seen. A show marked as watched stands for all
+  /// that was out by then, so that later episodes still show up as new.
+  bool saw(String episode, String? airDate) =>
+      episodes[episode] ?? (on != null && (airDate == null || airDate.compareTo(on!) <= 0));
+
+  Watch want({required bool wanted}) => Watch(wanted: wanted, on: on, episodes: episodes);
+
+  /// All of it, as of [day]. That takes it off the list, and episodes that were
+  /// unticked count again.
+  Watch watched(String day) => Watch(
+    on: day,
+    episodes: {
+      for (final MapEntry(:key, :value) in episodes.entries)
+        if (value) key: value,
+    },
+  );
+  Watch notWatched() => Watch(wanted: wanted, episodes: episodes);
+
+  Watch tick(Iterable<String> ids, {required bool seen}) =>
+      Watch(wanted: wanted, on: on, episodes: {...episodes, for (final id in ids) id: seen});
+
+  static final _episode = RegExp(r'^\d{1,5}x\d{1,5}$');
+  static bool isEpisode(String id) => _episode.hasMatch(id);
+
+  Map<String, Object?> toJson() => {
+    if (wanted) 'wantToWatch': true,
+    'watchedOn': ?on,
+    if (episodes.isNotEmpty) 'episodes': episodes,
+  };
+
+  static Watch fromJson(Map<String, Object?> json) => Watch(
+    wanted: json['wantToWatch'] == true,
+    on: isoDay(json['watchedOn']),
+    episodes: {
+      for (final MapEntry(:key, :value) in (asMap(json['episodes']) ?? const {}).entries)
+        if (value is bool && isEpisode(key)) key: value,
+    },
+  );
+}
+
 /// A link the user added by hand, such as one particular live video.
 class CustomLink {
   const CustomLink({required this.url, this.label = ''});
@@ -455,6 +641,7 @@ class LibraryItem {
     this.notes = '',
     this.customLinks = const [],
     this.enriched = false,
+    this.watch = const Watch(),
   });
 
   final MusicEntity entity;
@@ -470,6 +657,9 @@ class LibraryItem {
 
   /// Whether genres, links and photos have been fetched already.
   final bool enriched;
+
+  /// Only for movies and shows.
+  final Watch watch;
 
   String get key => entity.key;
   ItemType get type => entity.type;

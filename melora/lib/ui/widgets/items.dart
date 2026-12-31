@@ -309,7 +309,7 @@ class EntityRow extends StatelessWidget {
     final subtitle = switch (entity) {
       Artist() => describe(entity),
       Album() => [entity.credit, entity.kind].where((s) => s.isNotEmpty).join(', '),
-      Song() => entity.credit,
+      Song() || ScreenTitle() => entity.credit,
     };
     void menu([Offset? at]) => context.showItemMenu(entity, at: at, extra: menuExtra);
 

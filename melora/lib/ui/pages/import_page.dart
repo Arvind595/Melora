@@ -67,7 +67,7 @@ class _ImportPageState extends State<ImportPage> {
   bool get _isLink => LinkReader.isLink(_text.text);
 
   int get _count =>
-      _isLink ? 1 : parseImportText(_text.text, order: _type == ItemType.artist ? null : LineOrder.artistTitle).length;
+      _isLink ? 1 : parseImportText(_text.text, order: _type.hasCredit ? LineOrder.artistTitle : null).length;
 
   void _start() {
     unawaited(_imports.openText(_text.text, type: _type, order: context.app.settings.value.importOrder));
@@ -215,7 +215,7 @@ class _ImportPageState extends State<ImportPage> {
                                   (value: type, label: type.many, count: null, icon: null),
                               ],
                             ),
-                            if (_type != ItemType.artist)
+                            if (_type.hasCredit)
                               Segmented<LineOrder>(
                                 label: 'Order on each line',
                                 value: settings.value.importOrder,
@@ -238,7 +238,7 @@ class _ImportPageState extends State<ImportPage> {
                     MeloraButton('Paste', icon: LucideIcons.clipboardPaste, kind: ButtonKind.primary, onPressed: _paste)
                   else
                     MeloraButton(
-                      isList ? 'Look up ${plural(count, _type.one.toLowerCase())}' : 'Read the link',
+                      isList ? 'Look up ${plural(count, _type.word)}' : 'Read the link',
                       icon: isList ? LucideIcons.search : LucideIcons.link,
                       kind: ButtonKind.primary,
                       onPressed: _start,

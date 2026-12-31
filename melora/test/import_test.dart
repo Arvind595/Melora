@@ -504,7 +504,7 @@ void main() {
           ],
         }),
       );
-      expect([for (final l in library) l.items.single.type], ItemType.values);
+      expect([for (final l in library) l.items.single.type], ItemType.music);
       final plays = read(
         'StreamingHistory_music_0.json',
         jsonEncode([
