@@ -38,6 +38,23 @@ extension ItemActions on BuildContext {
     );
   }
 
+  /// Changes what the user has seen of a movie or a show, or wants to see. That
+  /// saves it too, since there is no other place to keep it.
+  void setWatch(ScreenTitle title, Watch Function(Watch now) change) {
+    final library = app.library;
+    var item = library.savedVersionOf(title);
+    if (item == null) {
+      item = library.save(title);
+      app
+        ..confirm()
+        ..enricher.add([item.key]);
+      shell.say('Saved “${title.title}”');
+    } else {
+      app.tick();
+    }
+    library.setWatch(item.key, change(item.watch));
+  }
+
   void removeItems(Iterable<String> keys, String what) {
     final library = app.library;
     final removal = library.remove(keys);

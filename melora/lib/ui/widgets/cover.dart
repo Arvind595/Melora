@@ -17,17 +17,28 @@ double sleeveRadius(double side) => math.min(9, side * 0.045);
 
 /// The picture of an item: its cover, or a drawn sleeve when there is none. The
 /// sleeve shows at once and the cover fades in over it. Artists are round.
+///
+/// It takes up a square. Posters are narrower and stand in the middle of it,
+/// unless [full] makes the space as tall as they are.
 class Cover extends StatelessWidget {
-  const Cover(this.entity, {this.heroTag, this.shadow = false, super.key});
+  const Cover(this.entity, {this.heroTag, this.shadow = false, this.full = false, super.key});
   final MusicEntity entity;
 
   /// Lets the cover travel to the item's page.
   final Object? heroTag;
-  final bool shadow;
+  final bool shadow, full;
+
+  /// Width by height.
+  static double ratioOf(ItemType type) => type.isMusic ? 1 : 2 / 3;
 
   @override
   Widget build(BuildContext context) {
-    final art = AspectRatio(aspectRatio: 1, child: _Art(entity, shadow: shadow));
+    final ratio = ratioOf(entity.type);
+    Widget art = AspectRatio(
+      aspectRatio: ratio,
+      child: _Art(entity, shadow: shadow),
+    );
+    if (ratio != 1 && !full) art = AspectRatio(aspectRatio: 1, child: Center(child: art));
     if (heroTag == null) return art;
     return Hero(
       tag: heroTag!,
@@ -192,7 +203,9 @@ class SleeveWithDisc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (entity.type == ItemType.artist) return Cover(entity, heroTag: heroTag, shadow: shadow);
+    if (entity.type == ItemType.artist || !entity.type.isMusic) {
+      return Cover(entity, heroTag: heroTag, shadow: shadow, full: true);
+    }
     final (a, b) = sleeveInks(entity.mbid);
     final label = tint ?? a;
     return AspectRatio(
