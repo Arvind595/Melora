@@ -19,7 +19,8 @@ abstract class TitleSource {
   /// Whether it can be asked at all.
   bool get isReady => true;
 
-  Future<SearchPage<ScreenTitle>> search(ItemType type, String text, int offset, Ask ask);
+  /// With a [year], only what came out then.
+  Future<SearchPage<ScreenTitle>> search(ItemType type, String text, int offset, Ask ask, {int? year});
 
   /// Null when none of the numbers of [title] helps to find it here. What comes
   /// back can be of the other kind, for one that only an IMDb link told of.
@@ -121,12 +122,17 @@ class Tmdb extends KeyedSource {
       _reach((host) => api.getJson(queue, _uri(host, 'authentication', const {}), headers: _headers, retries: 0));
 
   @override
-  Future<SearchPage<ScreenTitle>> search(ItemType type, String text, int offset, Ask ask) async {
+  Future<SearchPage<ScreenTitle>> search(ItemType type, String text, int offset, Ask ask, {int? year}) async {
     // Its pages always hold twenty.
     final page = offset ~/ 20 + 1;
     final data = await _get(
       'search/${type.id}',
-      {'query': text, 'page': '$page', 'include_adult': 'false'},
+      {
+        'query': text,
+        'page': '$page',
+        'include_adult': 'false',
+        if (year != null) type == ItemType.show ? 'first_air_date_year' : 'primary_release_year': '$year',
+      },
       TitleSource.searchFor,
       ask,
     );
@@ -134,7 +140,7 @@ class Tmdb extends KeyedSource {
     return SearchPage(
       [for (final row in rows) ?_title(type, row)],
       total: asInt(data['total_results']) ?? rows.length,
-      query: SearchQuery(text, source: name),
+      query: SearchQuery(text, source: name, year: year),
       nextOffset: page < (asInt(data['total_pages']) ?? 1) ? page * 20 : null,
     );
   }
@@ -284,10 +290,10 @@ class Omdb extends KeyedSource {
   static List<String> _parts(Object? value) => _text(value)?.split(', ') ?? const [];
 
   @override
-  Future<SearchPage<ScreenTitle>> search(ItemType type, String text, int offset, Ask ask) async {
+  Future<SearchPage<ScreenTitle>> search(ItemType type, String text, int offset, Ask ask, {int? year}) async {
     final page = offset ~/ 10 + 1;
     final data = await _get(
-      {'s': text, 'type': type == ItemType.show ? 'series' : 'movie', 'page': '$page'},
+      {'s': text, 'type': type == ItemType.show ? 'series' : 'movie', 'page': '$page', if (year != null) 'y': '$year'},
       TitleSource.searchFor,
       ask,
     );
@@ -296,7 +302,7 @@ class Omdb extends KeyedSource {
     return SearchPage(
       [for (final row in rows) ?_title(type, row)],
       total: total,
-      query: SearchQuery(text, source: name),
+      query: SearchQuery(text, source: name, year: year),
       // It has no more than a hundred pages.
       nextOffset: rows.isNotEmpty && page * 10 < total && page < 100 ? page * 10 : null,
     );
@@ -330,8 +336,13 @@ class Omdb extends KeyedSource {
     final id = _imdbId(number);
     final data = await _get({'i': id}, TitleSource.lookupFor, ask);
     if (data == null) return null;
-    final type = data['Type'] == 'series' ? ItemType.show : ItemType.movie;
-    final found = _title(type, data);
+    final type = switch (data['Type']) {
+      'series' => ItemType.show,
+      'movie' => ItemType.movie,
+      // An episode, or a game.
+      _ => null,
+    };
+    final found = type == null ? null : _title(type, data);
     if (found == null) return null;
     return TitleDetails(
       found,
@@ -394,14 +405,17 @@ class TvMaze extends TitleSource {
   );
 
   @override
-  Future<SearchPage<ScreenTitle>> search(ItemType type, String text, int offset, Ask ask) async {
+  Future<SearchPage<ScreenTitle>> search(ItemType type, String text, int offset, Ask ask, {int? year}) async {
     final rows = maps(await _get('search/shows', {'q': text}, TitleSource.searchFor, ask));
-    final items = [for (final row in rows) ?_title(asMap(row['show']) ?? const {})];
+    final items = [
+      for (final row in rows)
+        if (_title(asMap(row['show']) ?? const {}) case final show? when year == null || show.year == year) show,
+    ];
     // These are its ten best. It has no further pages.
     return SearchPage(
       items,
       total: items.length,
-      query: SearchQuery(text, source: name),
+      query: SearchQuery(text, source: name, year: year),
     );
   }
 
@@ -421,7 +435,6 @@ class TvMaze extends TitleSource {
 
   @override
   Future<TitleDetails?> details(ScreenTitle title, Ask ask) async {
-    if (title.type != ItemType.show) return null;
     final numbers = title.numbers;
     final id = numbers[TitleDb.tvmaze] ?? await _byImdb(numbers[TitleDb.imdb], ask);
     if (id == null) return null;
@@ -478,8 +491,8 @@ class TvMaze extends TitleSource {
           Season(
             number,
             () async => list,
-            // Some are named, such as "Part One". Most just say the number again.
-            name: names[number] == '$number' ? null : names[number],
+            // Some are named, such as "Part One". Others just say the number or the title again.
+            name: {'$number', found.title}.contains(names[number]) ? null : names[number],
             count: list.length,
             date: list.first.date,
           ),
@@ -517,8 +530,9 @@ class TvMaze extends TitleSource {
     };
   }
 
-  static String _plain(Object? html) =>
-      unescapeHtml((asString(html) ?? '').replaceAll(RegExp('<[^>]*>'), ' ')).replaceAll(RegExp(r'\s+'), ' ').trim();
+  static String _plain(Object? html) => unescapeHtml(
+    (asString(html) ?? '').replaceAll(RegExp(r'</?(p|br)\b[^>]*>'), ' ').replaceAll(RegExp('<[^>]*>'), ''),
+  ).replaceAll(RegExp(r'\s+'), ' ').trim();
 }
 
 /// What Wikipedia and Wikidata know. It takes more requests and shows less, but
@@ -531,20 +545,32 @@ class WikipediaTitles extends TitleSource {
   @override
   String get name => 'Wikipedia';
 
-  Future<Json> _data(Map<String, String> params, Ask ask, {Object? Function(Object? answer)? pick}) =>
-      _catalog.wikiApi('www.wikidata.org', params, cancel: ask.cancel, priority: ask.priority, pick: pick);
+  Future<Json> _data(Map<String, String> params, Ask ask, {Object? Function(Object? answer)? pick}) => _catalog.wikiApi(
+    'www.wikidata.org',
+    params,
+    cancel: ask.cancel,
+    priority: ask.priority,
+    retries: ask.retries,
+    pick: pick,
+  );
 
   @override
-  Future<SearchPage<ScreenTitle>> search(ItemType type, String text, int offset, Ask ask) async {
+  Future<SearchPage<ScreenTitle>> search(ItemType type, String text, int offset, Ask ask, {int? year}) async {
+    // A star stands for any letters there, which finds everything but "M*A*S*H".
+    final words = [text.replaceAll('*', ' '), ?year].join(' ');
     final data = await _catalog.wikiApi(
       'en.wikipedia.org',
       {
         'action': 'query',
         'generator': 'search',
-        'gsrsearch': '$text hastemplate:"Infobox ${type == ItemType.show ? 'television' : 'film'}"',
+        'gsrsearch': 'hastemplate:"Infobox ${type == ItemType.show ? 'television' : 'film'}" $words',
         'gsrlimit': '20',
         'gsroffset': '$offset',
-        'prop': 'pageimages|pageprops|description',
+        'prop': 'pageimages|pageprops|description|extracts',
+        'exintro': '1',
+        'explaintext': '1',
+        'exsentences': '1',
+        'exlimit': 'max',
         'ppprop': 'wikibase_item',
         'piprop': 'thumbnail',
         'pithumbsize': '500',
@@ -553,6 +579,7 @@ class WikipediaTitles extends TitleSource {
       },
       cancel: ask.cancel,
       priority: ask.priority,
+      retries: ask.retries,
     );
     final pages = maps(asMap(data['query'])?['pages'])
       ..sort((a, b) => (asInt(a['index']) ?? 0).compareTo(asInt(b['index']) ?? 0));
@@ -560,7 +587,7 @@ class WikipediaTitles extends TitleSource {
     return SearchPage(
       [for (final page in pages) ?_fromPage(type, page)],
       total: offset + pages.length + (next == null ? 0 : 1),
-      query: SearchQuery(text, source: name),
+      query: SearchQuery(text, source: name, year: year),
       nextOffset: next,
     );
   }
@@ -571,18 +598,33 @@ class WikipediaTitles extends TitleSource {
     caseSensitive: false,
   );
   static final _year = RegExp(r'\b(18|19|20)\d{2}\b');
-  static final _director = RegExp(r'\b(?:film|movie|documentary) (?:directed )?by (.+)$', caseSensitive: false);
+  static final _director = RegExp(r'\b(?:film|movie|documentary|directed) by (.+)$', caseSensitive: false);
+
+  // The same boxes are on pages about several films, about the making of one,
+  // and among the shows about films for television.
+  static final _notOne = RegExp(r'^(lists?|production|development) of |\(film series\)$', caseSensitive: false);
+  static final _several = RegExp(r'\b(films|series|trilogy|franchise|group of)\b', caseSensitive: false);
+  static final _oneFilm = RegExp(r'\b(film|movie)\b(?! (series|trilogy|franchise))', caseSensitive: false);
+  static final _forTelevision = RegExp(r'\b(TV|television) (film|movie)\b|\bfilm\)$', caseSensitive: false);
 
   static ScreenTitle? _fromPage(ItemType type, Json page) {
     final name = asText(page['title']) ?? '';
     // "2010 film by Christopher Nolan".
     final words = asText(page['description']) ?? '';
+    final isOther = type == ItemType.show
+        ? _forTelevision.hasMatch('$words $name')
+        : _several.hasMatch(words) && !_oneFilm.hasMatch(words);
+    if (isOther || _notOne.hasMatch(name)) return null;
     return _titleOf(
       type,
       asText(name.replaceFirst(_suffix, '')),
       {TitleDb.wikidata: _digits(asMap(page['pageprops'])?['wikibase_item'])},
       credit: type == ItemType.movie ? (_director.firstMatch(words)?[1] ?? '') : '',
-      date: _year.stringMatch(words) ?? _year.stringMatch(_suffix.stringMatch(name) ?? ''),
+      date:
+          _year.stringMatch(words) ??
+          _year.stringMatch(_suffix.stringMatch(name) ?? '') ??
+          // "Dune: Part Two is a 2024 American epic space opera film".
+          _year.stringMatch(asString(page['extract']) ?? ''),
       image: asString(asMap(page['thumbnail'])?['source']),
     );
   }
@@ -609,9 +651,10 @@ class WikipediaTitles extends TitleSource {
   static const _properties = {
     'P345', 'P4947', 'P4983', 'P8600', // IMDb, TMDB (movies and shows), TVmaze
     'P577', 'P580', 'P582', // published, begun, ended
-    'P57', 'P170', 'P161', 'P449', // director, creator, cast, channel
+    'P57', 'P170', 'P161', 'P725', 'P449', // director, creator, cast, voices, channel
     'P136', 'P495', 'P364', 'P2047', // genre, country, language, minutes
-    'P2437', 'P1113', 'P856', // seasons, episodes, website
+    'P2437', 'P1113', // seasons, episodes
+    // Not P856, the website: too often somebody has put an advertisement there.
   };
 
   Future<Json> _entity(int number, Ask ask) => _data(
@@ -680,25 +723,25 @@ class WikipediaTitles extends TitleSource {
     int? count(String property) => all(property).map(asInt).firstOrNull;
     String? day(String property) => (all(property).whereType<String>().toList()..sort()).firstOrNull;
 
-    final type = all('P4983').isNotEmpty || all('P8600').isNotEmpty
-        ? ItemType.show
-        : all('P4947').isNotEmpty
-        ? ItemType.movie
-        : title.type;
-    final isShow = type == ItemType.show;
+    final isMovie = all('P4947').isNotEmpty;
+    var isShow = const ['P4983', 'P8600', 'P2437', 'P1113'].any((property) => all(property).isNotEmpty);
+    if (isShow == isMovie) isShow = title.type == ItemType.show;
+    final type = isShow ? ItemType.show : ItemType.movie;
 
     // People, places and languages come as numbers too.
-    const most = {'P57': 3, 'P170': 3, 'P161': 12, 'P449': 2, 'P136': 5, 'P495': 3, 'P364': 3};
+    const most = {'P57': 3, 'P170': 3, 'P161': 12, 'P725': 12, 'P449': 2, 'P136': 5, 'P495': 3, 'P364': 3};
     final wanted = {
       for (final MapEntry(key: property, value: limit) in most.entries)
         ...all(property).whereType<String>().take(limit),
     };
     final sites = asMap(entity['sites']);
-    final site = [
-      for (final language in {ask.language, 'en'})
-        if (asText(sites?['${language}wiki']) case final page?) (language: language, page: page),
-    ].firstOrNull;
-    final [labels, introduction] = await Future.wait<Object?>([
+    Future<WikiSummary?> article(String language) async {
+      final page = asText(sites?['${language}wiki']);
+      if (page == null) return null;
+      return _catalog.introduction(language, page, anyImage: true, cancel: ask.cancel, priority: ask.priority);
+    }
+
+    final [labels, own, english] = await Future.wait<Object?>([
       if (wanted.isEmpty)
         Future.value()
       else
@@ -708,12 +751,12 @@ class WikipediaTitles extends TitleSource {
           'props': 'labels',
           'languages': 'en|mul',
         }, ask),
-      if (site == null)
-        Future.value()
-      else
-        _catalog.introduction(site.language, site.page, anyImage: true, cancel: ask.cancel, priority: ask.priority),
+      if (ask.language != 'en') article(ask.language) else Future.value(),
+      article('en'),
     ]);
-    final article = introduction as WikiSummary?;
+    final text = (own ?? english) as WikiSummary?;
+    // Posters are only in the English one. Others show the cast, or a logo.
+    final poster = ((english ?? own) as WikiSummary?)?.image;
     final known = asMap(asMap(labels)?['entities']);
     List<String> named(String property) => [
       for (final id in all(property).whereType<String>().take(most[property]!)) ?_label(known?[id]),
@@ -721,7 +764,9 @@ class WikipediaTitles extends TitleSource {
 
     final found = _titleOf(
       type,
-      asText(entity['label']) ?? asText(site?.page.replaceFirst(_suffix, '')) ?? asText(title.title),
+      asText(entity['label']) ??
+          asText((asText(sites?['enwiki']) ?? asText(sites?.values.firstOrNull))?.replaceFirst(_suffix, '')) ??
+          asText(title.title),
       {
         TitleDb.wikidata: number,
         TitleDb.imdb: _digits(all('P345').firstOrNull),
@@ -729,17 +774,19 @@ class WikipediaTitles extends TitleSource {
         if (isShow) TitleDb.tvmaze: _digits(all('P8600').firstOrNull),
       },
       credit: named(isShow ? 'P449' : 'P57').join(', '),
-      date: day('P580') ?? day('P577'),
-      image: article?.image,
+      date: isShow ? day('P580') ?? day('P577') : day('P577'),
+      image: poster,
       minutes: count('P2047'),
       genres: named('P136'),
     );
     if (found == null) return null;
+    // The voices of a film with actors in it are those of its translations.
+    final cast = named('P161').isEmpty ? named('P725') : named('P161');
     return TitleDetails(
       found,
-      source: (label: name, url: article?.url ?? TitleDb.wikidata.pageOf(type, number)),
-      about: article?.extract ?? '',
-      cast: [for (final who in named('P161')) (name: who, role: '')],
+      source: (label: name, url: text?.url ?? TitleDb.wikidata.pageOf(type, number)),
+      about: text?.extract ?? '',
+      cast: [for (final who in cast) (name: who, role: '')],
       facts: [
         ..._list('Created by', named('P170')),
         if (isShow && count('P2437') != null) ('Seasons', '${count('P2437')}'),
@@ -747,7 +794,6 @@ class WikipediaTitles extends TitleSource {
         ..._list('Country', named('P495')),
         ..._list('Language', named('P364')),
       ],
-      web: _official(all('P856').firstOrNull),
     );
   }
 
@@ -820,17 +866,24 @@ ScreenTitle? _titleOf(
     date: asText(date),
     imageUrl: image != null && isWebUrl(image) ? image : null,
     minutes: minutes != null && minutes > 0 ? minutes : null,
-    genres: {for (final genre in genres) _genre(genre)}.toList(),
+    genres: {
+      for (final genre in genres)
+        // TMDB has "Action & Adventure".
+        for (final one in genre.toLowerCase().split(' & ')) ?_genre(one),
+    }.toList(),
     links: linksTo(type, numbers),
     checked: dayOf(DateTime.now()),
   );
 }
 
-/// The databases call the same things by different names.
-String _genre(String name) => switch (name
-    .toLowerCase()
-    .replaceAll('-', ' ')
-    .replaceFirst(RegExp(r' (film|movie|television series|television program|tv series|series)$'), '')) {
+final _genreEnding = RegExp(r'( (film|movie|tv|television|program|series|anime and manga|related))+$');
+
+/// The databases call the same things by different names. Null for what only
+/// tells how something was made, such as "TV movie".
+String? _genre(String name) => switch (name.replaceAll('-', ' ').replaceFirst(_genreEnding, '')) {
   'sci fi' => 'science fiction',
-  final plain => plain,
+  'animated' => 'animation',
+  "children's" => 'children',
+  'tv' || 'television' || 'web' || 'feature' || '3d' => null,
+  final plain => plain.contains('based on') ? null : plain,
 };

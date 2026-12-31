@@ -209,6 +209,9 @@ sealed class MusicEntity {
 
   /// [incoming] on top of this, keeping details that [incoming] lacks. Search
   /// results are sparser than what a full lookup stored earlier.
+  ///
+  /// The id stays too. A catalog answers with another one when it has merged two
+  /// entries, and an item is saved under the id it came with.
   MusicEntity enrichedBy(MusicEntity incoming) {
     if (incoming.type != type) return this;
     final merged = toJson();
@@ -216,6 +219,7 @@ sealed class MusicEntity {
       final empty = value == null || value == '' || (value is List && value.isEmpty);
       if (!empty) merged[name] = value;
     });
+    merged['mbid'] = mbid;
     if (links.isNotEmpty) merged['links'] = {...links, ...incoming.links};
     return fromJson(merged) ?? incoming;
   }

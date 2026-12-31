@@ -1,3 +1,4 @@
+import '../core/text.dart' show normalize;
 import '../models/music.dart';
 import '../models/title_ids.dart';
 import 'api_client.dart';
@@ -61,6 +62,18 @@ class TitleDetails {
       TitleDetails(title, source: source, about: about, cast: cast, facts: facts, seasons: seasons, web: web);
 }
 
+/// "Dune 2021" and "Dune (2021)" as the name and the year. People add it to tell
+/// titles apart, and so does Melora. Null without a year, or with nothing else.
+///
+/// Only [inBrackets] it is a year for sure: "Blade Runner 2049" is a name.
+({String name, int year})? splitYear(String text, {bool inBrackets = false}) {
+  final m = _yearBehind.firstMatch(text.trim());
+  if (m == null || inBrackets && !m[0]!.endsWith(')')) return null;
+  return (name: m[1]!, year: int.parse(m[2]!));
+}
+
+final _yearBehind = RegExp(r'^(.*\S)\s*[\s(]((?:18|19|20)\d\d)\)?$');
+
 /// Movies and shows. There are several databases for them, and none is always
 /// there: some want a key, some are blocked in places, and none knows all. So
 /// they are asked in turn until one has an answer.
@@ -86,10 +99,13 @@ class TitleCatalog {
 
   /// Best first. For shows that is TVmaze, even with keys for the others: it has
   /// every episode in one answer, and ticks then mean the same on all devices.
-  List<TitleSource> _sources(ItemType type) {
+  ///
+  /// It comes last for a movie that [mayBeShow].
+  List<TitleSource> _sources(ItemType type, {bool mayBeShow = false}) {
     final now = DateTime.now();
+    final isShow = type == ItemType.show;
     return [
-      for (final source in [if (type == ItemType.show) _tvmaze, _tmdb, _omdb, _wikipedia])
+      for (final source in [if (isShow) _tvmaze, _tmdb, _omdb, _wikipedia, if (!isShow && mayBeShow) _tvmaze])
         if (source.isReady && !(_resting[source]?.isAfter(now) ?? false)) source,
     ];
   }
@@ -107,44 +123,60 @@ class TitleCatalog {
     final silent = <TitleSource>[];
     for (final source in sources) {
       try {
-        final answer = await question(source, source == sources.last ? 1 : 0);
+        final answer = await question(source, source == sources.last && found == null ? 1 : 0);
         answered = true;
-        for (final other in silent) {
-          _resting[other] = DateTime.now().add(_rest);
-        }
         if (answer == null) continue;
-        if (isGood?.call(answer) ?? true) return (answer: answer, from: source);
+        if (isGood?.call(answer) ?? true) {
+          found = (answer: answer, from: source);
+          break;
+        }
         found ??= (answer: answer, from: source);
       } on CatalogException catch (error) {
         if (error.isOffline) silent.add(source);
         problem ??= error;
       }
     }
+    // When nobody answers, it is the connection and not them.
     if (!answered && problem != null) throw problem;
+    for (final source in silent) {
+      _resting[source] = DateTime.now().add(_rest);
+    }
     return found;
   }
 
   static const unknown = CatalogException('None of the movie and TV databases knows this one.', status: 404);
 
-  /// Pass the [source] of the previous page to continue it.
+  /// Pass the [query] of the previous page to continue it.
   Future<SearchPage<ScreenTitle>> search(
     ItemType type,
     String input, {
     int offset = 0,
-    String? source,
+    SearchQuery? query,
     CancelToken? cancel,
   }) async {
-    final text = input.trim();
+    final text = query?.text ?? input.trim();
+    final dated = query == null ? splitYear(text) : null;
+    String letters(String? name) => normalize(name ?? '').replaceAll(' ', '');
     final found = await _ask<SearchPage<ScreenTitle>>(
-      source == null
+      query == null
           ? _sources(type)
           : [
               for (final one in [_tvmaze, _tmdb, _omdb, _wikipedia])
-                if (one.name == source) one,
+                if (one.name == query.source && one.isReady) one,
             ],
-      (source, retries) =>
-          source.search(type, text, offset, (cancel: cancel, priority: 0, retries: retries, language: 'en')),
-      isGood: (page) => page.items.isNotEmpty,
+      (source, retries) async {
+        final ask = (cancel: cancel, priority: 0, retries: retries, language: 'en');
+        var page = await source.search(type, text, offset, ask, year: query?.year);
+        // "Blade Runner 2049" is a name, so the year is only taken off when that finds nothing.
+        if (page.items.isEmpty && dated != null) {
+          page = await source.search(type, dated.name, offset, ask, year: dated.year);
+        }
+        return page.items.isEmpty ? null : page;
+      },
+      // Some answer with whatever sounds alike, and the next one may know it.
+      isGood: (page) => page.items.any(
+        (one) => [one.fullName, one.disambiguation].any((name) => letters(name).contains(letters(page.query.text))),
+      ),
     );
     return found?.answer ?? SearchPage(const [], total: 0, query: SearchQuery(text));
   }
@@ -158,7 +190,9 @@ class TitleCatalog {
     int priority = 0,
   }) async {
     final passed = <TitleSource>[];
-    final first = await _ask<TitleDetails>(_sources(title.type), (source, retries) async {
+    // A link to IMDb doesn't say which of the two it is.
+    final sources = _sources(title.type, mayBeShow: title.numbers.containsKey(TitleDb.imdb));
+    final first = await _ask<TitleDetails>(sources, (source, retries) async {
       final found = await source.details(title, (
         cancel: cancel,
         priority: priority,

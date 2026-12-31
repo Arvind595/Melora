@@ -120,7 +120,7 @@ class Catalog {
     SearchQuery? query,
     CancelToken? cancel,
   }) async {
-    if (!type.isMusic) return titles.search(type, input, offset: offset, source: query?.source, cancel: cancel);
+    if (!type.isMusic) return titles.search(type, input, offset: offset, query: query, cancel: cancel);
     var used = query ?? buildSearchQuery(type, input);
     Future<Json> run(SearchQuery q) => _mb(
       type.id,
@@ -469,6 +469,7 @@ class Catalog {
     Map<String, String> params, {
     CancelToken? cancel,
     int priority = 0,
+    int retries = 1,
     Object? Function(Object? answer)? pick,
   }) async {
     final uri = Uri.https(host, '/w/api.php', {'format': 'json', 'formatversion': '2', ...params});
@@ -477,7 +478,7 @@ class Catalog {
             _wikipedia,
             uri,
             keepFor: const Duration(days: 7),
-            retries: 1,
+            retries: retries,
             cancel: cancel,
             priority: priority,
             pick: pick,
@@ -515,11 +516,14 @@ class Catalog {
   }
 }
 
+/// A full stop that isn't the one of "Warner Bros." or "S. S. Rajamouli".
+final _sentenceEnd = RegExp(r'(?<!\b(?:[A-Z]|Bros|Dr|Jr|Mr|Mrs|Ms|No|Sr|St|vs))\. ');
+
 /// Whole sentences adding up to at most [max] characters.
 String trimExtract(String text, {int max = 700}) {
   final clean = text.replaceAll(RegExp(r'\s+'), ' ').trim();
   if (clean.length <= max) return clean;
   final cut = clean.substring(0, max);
-  final end = cut.lastIndexOf('. ');
+  final end = cut.lastIndexOf(_sentenceEnd);
   return end > max / 2 ? cut.substring(0, end + 1) : '${cut.trimRight()}…';
 }

@@ -147,15 +147,26 @@ class ImportJob extends ChangeNotifier {
           ..done = false
           ..problem = null;
       }
-      final known = await matcher.recognise([for (final row in open) row.source], cancel: cancel);
-      for (final row in open) {
-        if (known[row.source] case final entity?) settle(row, [MatchCandidate(entity, 1)]);
+      Future<void> recognise(List<ImportRow> rows) async {
+        final known = await matcher.recognise([for (final row in rows) row.source], cancel: cancel);
+        for (final row in rows) {
+          if (known[row.source] case final entity?) settle(row, [MatchCandidate(entity, 1)]);
+        }
       }
+
+      await recognise([
+        for (final row in open)
+          if (row.source.type.isMusic) row,
+      ]);
       _tell();
       await _each(open.where((r) => !r.done), cancel, (row) async {
         // Only a link so far. Its page says what it is.
-        if (row.source.title.isEmpty) row.source = (await links.read(row.source.url!, cancel: cancel)).items.first;
-        settle(row, await matcher.find(row.source, cancel: cancel));
+        if (row.source case Described(title: '', mbid: null, :final url?)) {
+          row.source = (await links.read(url, cancel: cancel)).items.first;
+        }
+        // Every movie takes a lookup of its own, so those show up one by one.
+        if (row.source.mbid != null) await recognise([row]);
+        if (!row.done) settle(row, await matcher.find(row.source, cancel: cancel));
       });
     } on CancelledException {
       // Stopped. What was found so far stays.

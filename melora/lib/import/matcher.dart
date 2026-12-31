@@ -5,7 +5,7 @@ import '../catalog/catalog.dart';
 import '../catalog/mb_mapping.dart';
 import '../catalog/mb_query.dart';
 import '../catalog/request_queue.dart';
-import '../catalog/titles.dart' show TitleCatalog;
+import '../catalog/titles.dart' show TitleCatalog, splitYear;
 import '../core/json.dart';
 import '../core/text.dart';
 import '../core/titles.dart';
@@ -104,6 +104,11 @@ class MusicMatcher {
 
   /// The best matches for one, most likely first.
   Future<List<MatchCandidate>> find(Described wanted, {CancelToken? cancel}) async {
+    if (wanted.title.isEmpty) {
+      // It came as an id alone, and nobody knows that id.
+      if (!wanted.type.isMusic) throw TitleCatalog.unknown;
+      throw const CatalogException('This is no longer in the music database.', status: 404);
+    }
     if (!wanted.type.isMusic) return _findTitle(wanted, cancel);
     final found = <String, ({MusicEntity entity, double confidence, double order})>{};
     double best() => found.values.fold(0, (most, one) => math.max(most, one.confidence));
@@ -157,11 +162,10 @@ class MusicMatcher {
 
   /// The databases of movies and shows do the finding themselves.
   Future<List<MatchCandidate>> _findTitle(Described wanted, CancelToken? cancel) async {
-    // It came as an id alone, and nobody knows that id.
-    if (wanted.title.isEmpty) throw TitleCatalog.unknown;
     final page = await _catalog.titles.search(wanted.type, wanted.title, cancel: cancel);
-    final found = [for (final title in page.items.take(8)) MatchCandidate(title, rate(wanted, title))];
-    return found..sort((a, b) => b.confidence.compareTo(a.confidence));
+    final found = [for (final title in page.items) MatchCandidate(title, rate(wanted, title))]
+      ..sort((a, b) => b.confidence.compareTo(a.confidence));
+    return found.take(8).toList();
   }
 
   static String _phrase(String name) => '"${escapeLucene(name)}"';
@@ -182,14 +186,16 @@ class MusicMatcher {
       return math.max(similarity(wanted.title, found.title), similarity(wanted.title, found.sortName ?? '') * 0.97);
     }
     if (found is ScreenTitle) {
-      final same = math.max(
-        similarity(wanted.title, found.title),
-        similarity(wanted.title, found.disambiguation ?? ''),
-      );
-      final year = int.tryParse((wanted.date ?? '').split('-').first);
-      // Remakes have the same name. Without a year nothing tells them apart.
-      if (year == null || found.year == null) return same * 0.8;
-      return (year - found.year!).abs() <= 1 ? same : same * 0.5;
+      double fit(String title, int? year) {
+        final same = math.max(similarity(title, found.title), similarity(title, found.disambiguation ?? ''));
+        // Remakes have the same name. Without a year nothing tells them apart.
+        if (year == null || found.year == null) return same * 0.8;
+        return (year - found.year!).abs() <= 1 ? same : same * 0.5;
+      }
+
+      final asWritten = fit(wanted.title, yearOf(wanted.date));
+      final dated = wanted.date == null ? splitYear(wanted.title) : null;
+      return dated == null ? asWritten : math.max(asWritten, fit(dated.name, dated.year));
     }
     final title = SongTitle.parse(wanted.title);
     final other = SongTitle.parse(found.title, found.disambiguation);

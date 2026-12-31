@@ -58,7 +58,9 @@ class Described {
   /// For what the catalog doesn't know: saved the way it was described. The same
   /// description always gives the same item, on every device.
   MusicEntity asEntity() {
-    final id = mbid ?? uuidFor(url ?? '${type.id}/${normalize(title)}/${normalize(credit)}');
+    // Movies of the same name are told apart by their year.
+    final own = [type.id, normalize(title), normalize(credit), if (!type.isMusic) ?date].join('/');
+    final id = mbid ?? uuidFor(url ?? own);
     final service = url == null ? null : serviceIdForUrl(url!);
     final links = {?service: ?url};
     return switch (type) {

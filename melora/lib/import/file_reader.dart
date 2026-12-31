@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../catalog/titles.dart' show splitYear;
 import '../core/inflate.dart';
 import '../core/json.dart';
 import '../core/text.dart';
@@ -105,9 +106,6 @@ class FileReader {
 
   // ------------------------------------------------------------------ lines
 
-  /// "Dune (2021)".
-  static final _yearBehind = RegExp(r'\s*\((\d{4})\)$');
-
   /// One song per line, as text or as links. Selecting songs in Spotify on a
   /// computer and copying them gives such a list of links.
   DescribedList fromLines(String text, {String? title, ItemType type = ItemType.song}) {
@@ -116,12 +114,12 @@ class FileReader {
     void flush() {
       if (words.isEmpty) return;
       for (final line in parseImportText(words.join('\n'), order: type.hasCredit ? order : null)) {
-        final year = type.isMusic ? null : _yearBehind.firstMatch(line.title);
+        final dated = type.isMusic ? null : splitYear(line.title, inBrackets: true);
         items.add(
           Described(
             type: type,
-            title: line.title.substring(0, year?.start),
-            date: year?[1],
+            title: dated?.name ?? line.title,
+            date: dated?.year.toString(),
             artists: [?line.artist],
             raw: line.raw,
           ),

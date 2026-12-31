@@ -11,6 +11,8 @@ import 'package:melora/catalog/mb_mapping.dart';
 import 'package:melora/catalog/mb_query.dart';
 import 'package:melora/catalog/request_queue.dart';
 import 'package:melora/data/database.dart';
+import 'package:melora/data/library.dart';
+import 'package:melora/data/record_store.dart';
 import 'package:melora/models/music.dart';
 
 /// MusicBrainz answers shared with the web app's tests.
@@ -189,6 +191,26 @@ void main() {
       expect((page.items.length, page.total, page.nextOffset), (4, 412, 4));
       catalog.close();
     });
+  });
+
+  test('a song that MusicBrainz merged into another one stays in the library', () async {
+    const old = '00000000-0000-4000-8000-000000000001', merged = '00000000-0000-4000-8000-000000000002';
+    final db = MeloraDatabase.memory();
+    final library = Library(RecordStore(db));
+    final catalog = Catalog(
+      ApiClient(
+        db,
+        client: MockClient((_) async => http.Response(jsonEncode({'id': merged, 'title': 'Yellow', 'length': 1}), 200)),
+      ),
+    );
+    final song = library.save(const Song(mbid: old, title: 'Yellow')).entity;
+    library
+      ..rate(song.key, 5)
+      ..enrich(song.key, await catalog.enrich(song, 'en'));
+    final kept = library.item(song.key);
+    expect((kept?.rating, kept?.enriched, (kept?.entity as Song?)?.lengthMs), (5, true, 1));
+    catalog.close();
+    db.close();
   });
 
   test('summaries end at a sentence', () {
