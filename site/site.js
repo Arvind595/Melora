@@ -252,8 +252,11 @@ async function addNames(items) {
   }
 }
 
-/** The same for movies and shows. Shows are asked for at TVmaze first, as in the app, and the rest at Wikidata. */
-async function addTitles(items) {
+/**
+ * The same for movies and shows. Shows are asked for at TVmaze first, as in the app, and the rest at Wikidata.
+ * Calls [refresh] whenever there are new names, so that a slow answer holds up nothing else.
+ */
+async function addTitles(items, refresh) {
   const ask = async (address) => {
     const answer = await fetch(address, { signal: AbortSignal.timeout(8000) });
     if (!answer.ok) throw new Error(answer.status);
@@ -262,36 +265,45 @@ async function addTitles(items) {
   const name = (item, title, year) => {
     if (title) Object.assign(item, { title, by: [titleKinds[item.type], year].filter(Boolean).join(', ') });
   };
-  await Promise.allSettled(items.filter((i) => i.type === 'tv' && i.tvmaze).map(async (item) => {
-    const show = await ask(`https://api.tvmaze.com/${item.tvmaze}`);
-    name(item, show.name, show.premiered?.slice(0, 4));
-  }));
-
-  const open = items.filter((i) => i.page && !i.title), elsewhere = open.filter((i) => i.claim);
-  if (elsewhere.length) {
+  const nameFromWikidata = async (known) => {
+    for (let at = 0; at < known.length; at += 50) {
+      const some = known.slice(at, at + 50);
+      const { entities } = await ask(`https://www.wikidata.org/w/api.php?${new URLSearchParams({
+        action: 'wbgetentities', ids: some.map((i) => i.wikidata).join('|'), props: 'labels|descriptions', languages: 'en|mul', format: 'json', origin: '*',
+      })}`);
+      for (const item of some) {
+        const { labels, descriptions } = entities[item.wikidata] ?? {};
+        // "2010 film directed by Christopher Nolan".
+        name(item, (labels?.en ?? labels?.mul)?.value, item.year ?? /\b(18|19|20)\d\d\b/.exec(descriptions?.en?.value)?.[0]);
+      }
+    }
+    refresh();
+  };
+  // Those that came with the number of another database.
+  const findInWikidata = async (some) => {
     // One list, and never an empty one: with other shapes the query service searches everything it has and gives up.
-    const list = elsewhere.map((item, n) => `(${n} wdt:${item.claim})`).join(' ');
+    if (!some.length) return;
+    const list = some.map((item, n) => `(${n} wdt:${item.claim})`).join(' ');
     const query = `SELECT ?n ?item (MIN(YEAR(?day)) AS ?year) { VALUES (?n ?p ?v) { ${list} } ?item ?p ?v
       OPTIONAL { ?item wdt:P577|wdt:P580 ?day } } GROUP BY ?n ?item`;
-    try {
-      const { results } = await ask(`https://query.wikidata.org/sparql?${new URLSearchParams({ query, format: 'json' })}`);
-      for (const { n, item, year } of results.bindings) {
-        Object.assign(elsewhere[n.value], { wikidata: item.value.split('/').pop(), year: year?.value });
-      }
-    } catch { /* what came with a number of Wikidata can still be named */ }
-  }
-  const known = open.filter((i) => i.wikidata);
-  for (let at = 0; at < known.length; at += 50) {
-    const some = known.slice(at, at + 50);
-    const { entities } = await ask(`https://www.wikidata.org/w/api.php?${new URLSearchParams({
-      action: 'wbgetentities', ids: some.map((i) => i.wikidata).join('|'), props: 'labels|descriptions', languages: 'en|mul', format: 'json', origin: '*',
-    })}`);
-    for (const item of some) {
-      const { labels, descriptions } = entities[item.wikidata] ?? {};
-      // "2010 film directed by Christopher Nolan".
-      name(item, (labels?.en ?? labels?.mul)?.value, item.year ?? /\b(18|19|20)\d\d\b/.exec(descriptions?.en?.value)?.[0]);
+    const { results } = await ask(`https://query.wikidata.org/sparql?${new URLSearchParams({ query, format: 'json' })}`);
+    for (const { n, item, year } of results.bindings) {
+      Object.assign(some[n.value], { wikidata: item.value.split('/').pop(), year: year?.value });
     }
-  }
+    await nameFromWikidata(some.filter((i) => i.wikidata));
+  };
+  const unnamed = (type) => items.filter((i) => i.type === type && i.claim && !i.title);
+  await Promise.allSettled([
+    nameFromWikidata(items.filter((i) => i.wikidata)),
+    findInWikidata(unnamed('movie')),
+    Promise.allSettled(unnamed('tv').filter((i) => i.tvmaze).map(async (item) => {
+      const show = await ask(`https://api.tvmaze.com/${item.tvmaze}`);
+      name(item, show.name, show.premiered?.slice(0, 4));
+    })).then(() => {
+      refresh();
+      return findInWikidata(unnamed('tv'));
+    }),
+  ]);
 }
 
 async function showShared() {
@@ -344,7 +356,7 @@ async function showShared() {
     return row;
   }));
   list();
-  if (music.items.some((i) => i.page)) addTitles(music.items).catch(() => {}).then(list);
+  if (music.items.some((i) => i.page)) addTitles(music.items, list);
   try { await addNames(music.items); list(); } catch { /* the names stay out, the code still works in the app */ }
 }
 
