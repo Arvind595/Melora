@@ -306,7 +306,7 @@ class _LibraryPageState extends State<LibraryPage> {
         onChanged: (value) => _filter((f) => f.copyWith(text: value)),
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
-          hintText: 'Filter by title, artist, tag or note',
+          hintText: 'Filter by title, ${filter.type?.isMusic ?? true ? 'artist, ' : ''}tag or note',
           prefixIcon: Icon(LucideIcons.listFilter, size: 17, color: c.ink3),
           suffixIcon: filter.text.isEmpty
               ? null
