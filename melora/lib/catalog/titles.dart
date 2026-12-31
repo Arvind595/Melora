@@ -74,6 +74,12 @@ class TitleDetails {
 
 final _yearBehind = RegExp(r'^(.*\S)\s*[\s(]((?:18|19|20)\d\d)\)?$');
 
+/// Whether the [words] of a search are in one of the names of [title].
+bool isCalled(ScreenTitle title, String words) {
+  String letters(String? text) => normalize(text ?? '').replaceAll(' ', '');
+  return [title.fullName, title.disambiguation].any((name) => letters(name).contains(letters(words)));
+}
+
 /// Movies and shows. There are several databases for them, and none is always
 /// there: some want a key, some are blocked in places, and none knows all. So
 /// they are asked in turn until one has an answer.
@@ -125,6 +131,7 @@ class TitleCatalog {
       try {
         final answer = await question(source, source == sources.last && found == null ? 1 : 0);
         answered = true;
+        if (source is KeyedSource) source.refusal = null;
         if (answer == null) continue;
         if (isGood?.call(answer) ?? true) {
           found = (answer: answer, from: source);
@@ -133,6 +140,7 @@ class TitleCatalog {
         found ??= (answer: answer, from: source);
       } on CatalogException catch (error) {
         if (error.isOffline) silent.add(source);
+        if (source is KeyedSource && error.status == 401) source.refusal = error.message;
         problem ??= error;
       }
     }
@@ -156,7 +164,6 @@ class TitleCatalog {
   }) async {
     final text = query?.text ?? input.trim();
     final dated = query == null ? splitYear(text) : null;
-    String letters(String? name) => normalize(name ?? '').replaceAll(' ', '');
     final found = await _ask<SearchPage<ScreenTitle>>(
       query == null
           ? _sources(type)
@@ -174,9 +181,7 @@ class TitleCatalog {
         return page.items.isEmpty ? null : page;
       },
       // Some answer with whatever sounds alike, and the next one may know it.
-      isGood: (page) => page.items.any(
-        (one) => [one.fullName, one.disambiguation].any((name) => letters(name).contains(letters(page.query.text))),
-      ),
+      isGood: (page) => page.items.any((one) => isCalled(one, page.query.text)),
     );
     return found?.answer ?? SearchPage(const [], total: 0, query: SearchQuery(text));
   }

@@ -101,6 +101,8 @@ class SearchPage extends StatelessWidget {
         if (containsWords(app.library.searchText(item), search.text)) item,
     ];
     final nothing = here.isEmpty && ItemType.values.every((type) => search[type].isEmpty);
+    final keyed = app.catalog.titles.withKeys;
+    final refusal = keyed.map((source) => source.refusal).nonNulls.firstOrNull;
     return [
       PageSection(
         bottom: 26,
@@ -148,7 +150,7 @@ class SearchPage extends StatelessWidget {
         for (final type in CatalogSearch.order)
           if (!search[type].isEmpty) ..._preview(context, search, type),
       ] else ...[
-        if (!tab.isMusic && !app.catalog.titles.withKeys.any((source) => source.isReady))
+        if (!tab.isMusic && (refusal != null || !keyed.any((source) => source.isReady)))
           PageSection(
             bottom: 20,
             child: Wrap(
@@ -157,10 +159,14 @@ class SearchPage extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'A free key from TMDB or OMDb finds more.',
+                  refusal ?? 'A free key from TMDB or OMDb finds more.',
                   style: MeloraText.body.copyWith(color: context.colors.ink3),
                 ),
-                MeloraButton('Add a key', small: true, onPressed: () => context.shell.go(Section.settings)),
+                MeloraButton(
+                  refusal == null ? 'Add a key' : 'Check the key',
+                  small: true,
+                  onPressed: () => context.shell.go(Section.settings),
+                ),
               ],
             ),
           ),

@@ -10,6 +10,7 @@ import '../core/titles.dart';
 import '../data/backup.dart';
 import '../models/described.dart';
 import '../models/music.dart';
+import '../models/title_ids.dart';
 import 'link_reader.dart';
 import 'web_page.dart';
 
@@ -158,7 +159,7 @@ class FileReader {
       'track artist',
       'creator', //
       'performer', 'interpret', 'artiste', 'artista', 'artistname', 'album artist', 'channel', 'channel name', 'author',
-      'master metadata album artist name',
+      'master metadata album artist name', 'directors',
     ],
     'album': [
       'album name', 'album title', 'album', 'release', 'collection', 'albumname', 'container description', //
@@ -183,6 +184,8 @@ class FileReader {
     ],
     'video': ['video id'],
     'list': ['playlist name', 'playlist', 'list name', 'list', 'folder'],
+    'type': ['title type', 'type'],
+    'page': ['page'],
   };
 
   static String _heading(String text) => normalize(text);
@@ -243,8 +246,19 @@ class FileReader {
     final title = cell('title');
     if (title == null && video == null) return null;
     final by = cell('artist');
+    // Lists from IMDb say "TV Mini Series", and Melora's own tables "TV show".
+    final kind = normalize(cell('type') ?? '').replaceAll(' ', '');
+    final page = TitleDb.ofPage(cell('url') ?? cell('page') ?? '');
     return Described(
+      type: kind.endsWith('series') || kind.endsWith('show')
+          ? ItemType.show
+          : kind.endsWith('movie') || kind == 'film'
+          ? ItemType.movie
+          : page == null
+          ? ItemType.song
+          : page.type ?? ItemType.movie,
       title: title ?? '',
+      mbid: page?.db.idFor(page.number),
       artists: artists ?? (by == null ? const [] : _names(by)),
       album: cell('album'),
       isrc: switch (cell('isrc')?.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase()) {

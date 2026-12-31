@@ -31,7 +31,9 @@ void main() {
   Future<Stage> open(WidgetTester tester) => Stage.open(
     tester,
     client: MockClient((request) async {
-      if (!request.url.path.startsWith('/3/')) return http.Response('{}', 404);
+      if (!request.url.path.startsWith('/3/')) {
+        return http.Response('{}', request.url.host.endsWith('wikipedia.org') ? 200 : 404);
+      }
       asked.add(request.url);
       return status == null ? throw const SocketException('') : http.Response('{}', status!);
     }),
@@ -93,6 +95,29 @@ void main() {
       expect(find.textContaining('Your key is in place.'), findsOne);
       expect(find.text(_new), findsOne, reason: 'to correct it');
       expect(tmdb.key, _old);
+      await stage.close();
+    });
+
+    testWidgets('that is refused in a search says so there and in the settings', (tester) async {
+      status = 401;
+      final stage = await open(tester);
+      stage.app.api.setKey('tmdb', _old);
+      stage.shell
+        ..searchFor('Dune')
+        ..search.show(ItemType.movie);
+      await stage.wait();
+      final why = find.textContaining('TMDB didn’t accept your key.');
+      expect(why, findsOne);
+      await tester.tap(find.text('Check the key'));
+      await stage.wait();
+      await Scrollable.ensureVisible(tester.element(find.text('TMDB', skipOffstage: false).first), alignment: 0.4);
+      await stage.wait(100);
+      expect(why, findsOne);
+
+      status = 200;
+      await paste(tester, _new);
+      await stage.wait();
+      expect(why, findsNothing);
       await stage.close();
     });
 

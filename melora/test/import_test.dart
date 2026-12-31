@@ -462,6 +462,43 @@ void main() {
       );
     });
 
+    test('IMDb, and the movies in a table from Melora', () {
+      final imdb = read(
+        'ratings.csv',
+        'Const,Your Rating,Date Rated,Title,Original Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,'
+            'Num Votes,Release Date,Directors\n'
+            'tt1160419,8,2022-01-01,Dune: Part One,Dune: Part One,https://www.imdb.com/title/tt1160419/,Movie,8.0,155,'
+            '2021,"Action, Drama",900000,2021-09-03,Denis Villeneuve\n'
+            'tt7366338,10,2022-01-01,Chernobyl,Chernobyl,https://www.imdb.com/title/tt7366338/,TV Mini Series,9.3,330,'
+            '2019,Drama,900000,2019-05-06,Johan Renck\n'
+            'tt0000012,5,2022-01-01,A Trip,A Trip,https://www.imdb.com/title/tt0000012/,Short,7.4,1,1896,Short,9,'
+            '1896-01-25,\n',
+      ).single.items;
+      expect(
+        [for (final one in imdb) (one.type, one.title, one.date, one.credit, one.mbid)],
+        [
+          (ItemType.movie, 'Dune: Part One', '2021-09-03', 'Denis Villeneuve', TitleDb.imdb.idFor(1160419)),
+          (ItemType.show, 'Chernobyl', '2019-05-06', 'Johan Renck', TitleDb.imdb.idFor(7366338)),
+          (ItemType.movie, 'A Trip', '1896-01-25', '', TitleDb.imdb.idFor(12)),
+        ],
+      );
+      final own = read(
+        'Weekend.csv',
+        '\ufeffType,Title,Artist,Album,Year,Length,Rating,Tags,Genres,Notes,Added,Page,Want to watch,Watched on\r\n'
+            'Song,Yellow,Coldplay,Parachutes,2000,4:26,,,,,2026-12-31,https://musicbrainz.org/recording/x,,\r\n'
+            'TV show,Dark,Netflix,,2017,56:00,,,,,2026-12-31,https://www.tvmaze.com/shows/17861,Yes,\r\n'
+            'Movie,Our holidays,,,2019,1:30:00,,,,,2026-12-31,,,2026-12-31\r\n',
+      ).single.items;
+      expect(
+        [for (final one in own) (one.type, one.asEntity().fullName, one.mbid, one.url)],
+        [
+          (ItemType.song, 'Coldplay - Yellow', null, null),
+          (ItemType.show, 'Dark (2017)', TitleDb.tvmaze.idFor(17861), null),
+          (ItemType.movie, 'Our holidays (2019)', null, null),
+        ],
+      );
+    });
+
     test('iTunes, as text in UTF-16', () {
       const text = 'Name\tArtist\tComposer\tAlbum\tTime\nJóga\tBjörk\t\tHomogenic\t305\n';
       final utf16 = Uint8List.fromList([
@@ -788,6 +825,7 @@ void main() {
         DescribedList([
           Described(type: ItemType.movie, title: '', mbid: TitleDb.imdb.idFor(9999999)),
           const Described(title: '', mbid: 'b1a9c0e9-d987-4042-ae91-78d6a3267d69'),
+          const Described(type: ItemType.movie, title: 'Our holidays'),
         ]),
       ],
       matcher: MusicMatcher(catalog),
@@ -805,13 +843,18 @@ void main() {
         ('Dark (2017)', Certainty.sure, true),
         (null, Certainty.asWritten, false),
         (null, Certainty.asWritten, false),
+        ('Our holidays', Certainty.asWritten, true),
       ],
     );
     expect(
       [for (final row in job.rows) row.problem],
-      [null, null, TitleCatalog.unknown.message, null, null, TitleCatalog.unknown.message, contains('no longer')],
+      [null, null, TitleCatalog.unknown.message, null, null, TitleCatalog.unknown.message, contains('no longer'), null],
     );
-    expect(job.save(library).keys, ['movie:${TitleDb.wikidata.idFor(60834962)}', 'tv:${TitleDb.imdb.idFor(5753856)}']);
+    expect(job.save(library).keys, [
+      'movie:${TitleDb.wikidata.idFor(60834962)}',
+      'tv:${TitleDb.imdb.idFor(5753856)}',
+      job.rows.last.entity!.key,
+    ]);
     catalog.close();
     db.close();
   });

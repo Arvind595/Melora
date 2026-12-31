@@ -213,7 +213,12 @@ class ImportJob extends ChangeNotifier {
       ..done = true
       ..problem = null
       // A line that is neither known nor says who it is by may not be a song.
-      ..include = good || row.source.artists.isNotEmpty || row.source.url != null;
+      // In a table or a code a movie is one, whoever it is by.
+      ..include =
+          good ||
+          row.source.artists.isNotEmpty ||
+          row.source.url != null ||
+          (!row.source.type.isMusic && row.source.raw == null);
   }
 
   /// Whether any of it is a playlist, and so wants to become a set.

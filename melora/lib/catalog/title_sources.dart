@@ -46,7 +46,14 @@ abstract class KeyedSource extends TitleSource {
   @override
   bool get isReady => key != null;
 
-  void forgetKey() => api.setKey(name.toLowerCase(), null);
+  /// What it said when it last turned the key down. The others are asked then,
+  /// so nobody would notice.
+  String? refusal;
+
+  void forgetKey() {
+    api.setKey(name.toLowerCase(), null);
+    refusal = null;
+  }
 
   /// Tries [key] and keeps it. Returns false when there was no connection to try
   /// it with, and throws when the database turns it down.
@@ -55,6 +62,7 @@ abstract class KeyedSource extends TitleSource {
     api.setKey(name.toLowerCase(), key.trim());
     try {
       await check();
+      refusal = null;
       return true;
     } on CatalogException catch (error) {
       if (error.isOffline) return false;
@@ -584,11 +592,16 @@ class WikipediaTitles extends TitleSource {
     final pages = maps(asMap(data['query'])?['pages'])
       ..sort((a, b) => (asInt(a['index']) ?? 0).compareTo(asInt(b['index']) ?? 0));
     final next = asInt(asMap(data['continue'])?['gsroffset']);
+    final found = [for (final page in pages) ?_fromPage(type, page)];
+    // Best first. Behind the last one with the words in its name come those that
+    // only mention them somewhere, and there is no end to them.
+    final named = found.lastIndexWhere((one) => isCalled(one, text)) + 1;
+    final isEnd = named > 0 && named < found.length;
     return SearchPage(
-      [for (final page in pages) ?_fromPage(type, page)],
-      total: offset + pages.length + (next == null ? 0 : 1),
+      isEnd ? found.sublist(0, named) : found,
+      total: isEnd ? offset + named : offset + found.length + (next == null ? 0 : 1),
       query: SearchQuery(text, source: name, year: year),
-      nextOffset: next,
+      nextOffset: isEnd ? null : next,
     );
   }
 
@@ -864,7 +877,8 @@ ScreenTitle? _titleOf(
     disambiguation: original == title ? null : original,
     credit: credit,
     date: asText(date),
-    imageUrl: image != null && isWebUrl(image) ? image : null,
+    // Wikipedia adds "?utm_source=" and more.
+    imageUrl: image != null && isWebUrl(image) ? image.split('?').first : null,
     minutes: minutes != null && minutes > 0 ? minutes : null,
     genres: {
       for (final genre in genres)

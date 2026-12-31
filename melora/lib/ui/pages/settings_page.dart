@@ -633,7 +633,7 @@ class _KeyFieldState extends State<_KeyField> {
   /// Only changes once a new key has been tried.
   late bool _hasKey = widget.source.isReady;
   bool _trying = false;
-  String? _problem;
+  late String? _problem = widget.source.refusal;
 
   /// A space or a slash means that more than the key was copied.
   static final _notInKeys = RegExp(r'[^\w.-]');

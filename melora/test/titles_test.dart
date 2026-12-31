@@ -682,12 +682,29 @@ void main() {
                 ],
         ),
       });
-      final films = await titles.search(ItemType.movie, 'star wars');
+      final films = await titles.search(ItemType.movie, 'space');
       expect(
         [for (final one in films.items) (one.fullName, one.credit)],
         [('Star Wars (1977)', 'George Lucas'), ('3 Idiots (2009)', 'Rajkumar Hirani'), ('Scary Movie (2000)', '')],
       );
       expect(names(await titles.search(ItemType.show, 'chernobyl')), ['Chernobyl (2019)']);
+    });
+
+    test('ends where the words are no longer in the name', () async {
+      final titles = open({
+        _wiki: (_, _) => _wikiPages([
+          _wikiPage('Inception', 'Q25188', about: '2010 film by Christopher Nolan', picture: 'https://w/i.jpg?utm=api'),
+          _wikiPage('Dinner for Schmucks', 'Q1', about: '2010 film by Jay Roach'),
+          _wikiPage('Inception: The Cobol Job', 'Q2', about: '2010 film'),
+          _wikiPage('Paprika (2006 film)', 'Q3'),
+        ], next: 20),
+      });
+      final page = await titles.search(ItemType.movie, 'inception');
+      expect(names(page), ['Inception (2010)', 'Dinner for Schmucks (2010)', 'Inception: The Cobol Job (2010)']);
+      expect((page.total, page.nextOffset, page.items.first.imageUrl), (3, null, 'https://w/i.jpg'));
+      // The name of a director is in none of them.
+      final nolan = await titles.search(ItemType.movie, 'christopher nolan');
+      expect((nolan.items.length, nolan.total, nolan.nextOffset), (4, 5, 20));
     });
 
     test('looks up the year where there is one', () async {
