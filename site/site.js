@@ -178,8 +178,22 @@ async function loadReleases() {
   showRelease();
 }
 
-// ------------------------------------------------------------------ shared music
+// ------------------------------------------------------------------ shared sets
 // What a code holds is read here, in the browser: lib/share/share_code.dart.
+
+const titleKinds = { movie: 'Movie', tv: 'TV show' };
+
+/** What the id of a movie or show stands for: lib/models/title_ids.dart. Nothing for the ids of music. */
+function titleAt(type, id) {
+  const [, place, digits] = /^0{8}-000(\d)-8000-8000-(\d{12})$/.exec(id) ?? [];
+  const number = Number(digits), tt = `tt${String(number).padStart(7, '0')}`;
+  return [
+    { from: 'IMDb', page: `https://www.imdb.com/title/${tt}/`, claim: `P345 "${tt}"`, tvmaze: `lookup/shows?imdb=${tt}` },
+    { from: 'TMDB', page: `https://www.themoviedb.org/${type}/${number}`, claim: `${type === 'tv' ? 'P4983' : 'P4947'} "${number}"` },
+    { from: 'TVmaze', page: `https://www.tvmaze.com/shows/${number}`, claim: `P8600 "${number}"`, tvmaze: `shows/${number}` },
+    { from: 'Wikidata', page: `https://www.wikidata.org/wiki/Q${number}`, wikidata: `Q${number}` },
+  ][place - 1];
+}
 
 function fromBase32(text) {
   const out = [];
@@ -197,16 +211,18 @@ async function readShared(text) {
   const bytes = fromBase32(text), length = (bytes[0] << 16) | (bytes[1] << 8) | bytes[2];
   const stream = new Blob([bytes.slice(3, 3 + length)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   const json = JSON.parse(await new Response(stream).text());
-  const types = { r: 'recording', g: 'release-group', a: 'artist' }, own = [...(json.m ?? [])], items = [];
+  const types = { r: 'recording', g: 'release-group', a: 'artist', f: 'movie', t: 'tv' }, own = [...(json.m ?? [])], items = [];
   let at = 3 + length;
   for (const [, letter, count] of json.i.matchAll(/([a-zA-Z])(\d*)/g)) {
+    const type = types[letter.toLowerCase()], kind = titleKinds[type];
     for (let i = 0; i < Number(count || 1); i++) {
       if (letter !== letter.toLowerCase()) {
         const [title, by, , seconds] = own.shift();
-        items.push({ title, by, seconds });
+        items.push({ type: kind && type, title, by: by || kind, seconds });
       } else {
         const hex = [...bytes.slice(at, at += 16)].map((b) => b.toString(16).padStart(2, '0')).join('');
-        items.push({ type: types[letter], id: hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5') });
+        const id = hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+        items.push({ type, id, ...titleAt(type, id) });
       }
     }
   }
@@ -236,6 +252,48 @@ async function addNames(items) {
   }
 }
 
+/** The same for movies and shows. Shows are asked for at TVmaze first, as in the app, and the rest at Wikidata. */
+async function addTitles(items) {
+  const ask = async (address) => {
+    const answer = await fetch(address, { signal: AbortSignal.timeout(8000) });
+    if (!answer.ok) throw new Error(answer.status);
+    return answer.json();
+  };
+  const name = (item, title, year) => {
+    if (title) Object.assign(item, { title, by: [titleKinds[item.type], year].filter(Boolean).join(', ') });
+  };
+  await Promise.allSettled(items.filter((i) => i.type === 'tv' && i.tvmaze).map(async (item) => {
+    const show = await ask(`https://api.tvmaze.com/${item.tvmaze}`);
+    name(item, show.name, show.premiered?.slice(0, 4));
+  }));
+
+  const open = items.filter((i) => i.page && !i.title), elsewhere = open.filter((i) => i.claim);
+  if (elsewhere.length) {
+    // One list, and never an empty one: with other shapes the query service searches everything it has and gives up.
+    const list = elsewhere.map((item, n) => `(${n} wdt:${item.claim})`).join(' ');
+    const query = `SELECT ?n ?item (MIN(YEAR(?day)) AS ?year) { VALUES (?n ?p ?v) { ${list} } ?item ?p ?v
+      OPTIONAL { ?item wdt:P577|wdt:P580 ?day } } GROUP BY ?n ?item`;
+    try {
+      const { results } = await ask(`https://query.wikidata.org/sparql?${new URLSearchParams({ query, format: 'json' })}`);
+      for (const { n, item, year } of results.bindings) {
+        Object.assign(elsewhere[n.value], { wikidata: item.value.split('/').pop(), year: year?.value });
+      }
+    } catch { /* what came with a number of Wikidata can still be named */ }
+  }
+  const known = open.filter((i) => i.wikidata);
+  for (let at = 0; at < known.length; at += 50) {
+    const some = known.slice(at, at + 50);
+    const { entities } = await ask(`https://www.wikidata.org/w/api.php?${new URLSearchParams({
+      action: 'wbgetentities', ids: some.map((i) => i.wikidata).join('|'), props: 'labels|descriptions', languages: 'en|mul', format: 'json', origin: '*',
+    })}`);
+    for (const item of some) {
+      const { labels, descriptions } = entities[item.wikidata] ?? {};
+      // "2010 film directed by Christopher Nolan".
+      name(item, (labels?.en ?? labels?.mul)?.value, item.year ?? /\b(18|19|20)\d\d\b/.exec(descriptions?.en?.value)?.[0]);
+    }
+  }
+}
+
 async function showShared() {
   const code = /^#M1([A-Z2-7]+)$/i.exec(location.hash)?.[1];
   const section = $('#shared');
@@ -248,8 +306,9 @@ async function showShared() {
   document.title = `${music.title} in Melora`;
   $('#shared-title').textContent = music.title;
   $('#shared-about').textContent = music.about;
-  const songs = music.items.every((i) => !i.type || i.type === 'recording'), many = music.items.length;
-  $('#shared-count').textContent = `${many} ${songs ? 'song' : 'item'}${many === 1 ? '' : 's'}`;
+  const nouns = { recording: 'song', movie: 'movie', tv: 'TV show' }, many = music.items.length;
+  const only = Object.keys(nouns).find((type) => music.items.every((i) => (i.type ?? 'recording') === type));
+  $('#shared-count').textContent = `${many} ${nouns[only] ?? 'item'}${many === 1 ? '' : 's'}`;
   if (/^[0-9a-f]{6}$/i.test(music.color ?? '')) section.style.setProperty('--tint', `color-mix(in srgb, #${music.color} 42%, #111017)`);
   drawSleeve($('#shared-art'), music.title, music.title);
   // Android opens this in the app when it is installed, and stays here when not.
@@ -267,9 +326,17 @@ async function showShared() {
   const list = () => $('#shared-list').replaceChildren(...music.items.map((item) => {
     const row = document.createElement('li'), art = document.createElement('canvas');
     const words = document.createElement('span'), by = document.createElement('small'), time = document.createElement('time');
+    // Without a name, "Movie on IMDb" still leads to the right page.
+    const name = item.title ?? ([titleKinds[item.type], item.from].filter(Boolean).join(' on ') || '…');
     art.width = art.height = 132;
-    drawSleeve(art, item.id ?? item.title, item.title ?? ' ');
-    words.textContent = item.title ?? '…';
+    drawSleeve(art, item.id ?? item.title, name);
+    words.textContent = name;
+    if (item.page) {
+      const link = document.createElement('a');
+      link.href = item.page;
+      link.textContent = name;
+      words.replaceChildren(link);
+    }
     by.textContent = item.by ?? '';
     words.append(by);
     if (item.seconds) time.textContent = `${Math.floor(item.seconds / 60)}:${String(item.seconds % 60).padStart(2, '0')}`;
@@ -277,6 +344,7 @@ async function showShared() {
     return row;
   }));
   list();
+  if (music.items.some((i) => i.page)) addTitles(music.items).catch(() => {}).then(list);
   try { await addNames(music.items); list(); } catch { /* the names stay out, the code still works in the app */ }
 }
 
