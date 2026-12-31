@@ -1,5 +1,5 @@
 name: melora
-description: "Search MusicBrainz, keep a collection of the music you love, and take it with you on Android and Windows."
+description: "Keep a collection of the music, movies and TV shows you love, and take it with you on Android and Windows."
 publish_to: 'none'
 
 # versionCode must stay above 3: the native Android app shipped 0.2.0 (3) under
@@ -36,6 +36,7 @@ flutter:
   assets:
     # Holds google_oauth.json when sync is set up. See docs/google-sync.md.
     - assets/config/
+    - assets/credits/
     - assets/starter/
     - assets/fonts/OFL.txt
   shaders:

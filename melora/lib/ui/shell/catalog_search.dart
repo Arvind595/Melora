@@ -80,6 +80,9 @@ class CatalogSearch extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Searches once more. For when a key came or went, as other databases answer then.
+  void again() => _start(_text);
+
   void _start(String input) {
     _cancel.cancel();
     _cancel = CancelToken();

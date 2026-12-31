@@ -147,8 +147,25 @@ class SearchPage extends StatelessWidget {
           ),
         for (final type in CatalogSearch.order)
           if (!search[type].isEmpty) ..._preview(context, search, type),
-      ] else
+      ] else ...[
+        if (!tab.isMusic && !app.catalog.titles.withKeys.any((source) => source.isReady))
+          PageSection(
+            bottom: 20,
+            child: Wrap(
+              spacing: 14,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'A free key from TMDB or OMDb finds more.',
+                  style: MeloraText.body.copyWith(color: context.colors.ink3),
+                ),
+                MeloraButton('Add a key', small: true, onPressed: () => context.shell.go(Section.settings)),
+              ],
+            ),
+          ),
         ..._all(context, search, tab),
+      ],
     ];
   }
 
